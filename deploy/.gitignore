@@ -1,0 +1,24 @@
+# SAM build artifacts
+.aws-sam/
+samconfig.toml.local
+
+# Packaged Lambda zips
+*.zip
+
+# Local secrets / env overlays
+.env
+.env.local
+secrets.local.json
+
+# Local-test scratch
+local_test/.tmp/
+local_test/output/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Container build scratch
+containers/.build/

@@ -1,0 +1,15 @@
+{
+  "_comment": "Mock HTTP API event for POST /requests.",
+  "version": "2.0",
+  "routeKey": "POST /requests",
+  "rawPath": "/requests",
+  "headers": {"content-type": "application/json"},
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/requests"
+    }
+  },
+  "body": "{\"species\": \"chinook\", \"life_stage\": \"adult\"}",
+  "isBase64Encoded": false
+}

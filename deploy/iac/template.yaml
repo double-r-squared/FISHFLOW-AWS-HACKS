@@ -1,0 +1,319 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  FishFlow biology pipeline — v1 MVP architecture.
+
+  Single region (us-west-2). Router Lambda dispatches each request to a
+  Fargate task that runs the entire pipeline (translate → mesh → solve →
+  render → assess → report) inline using the OpenFOAM container.
+
+  v2 (deferred): cross-region carbon-aware routing — Router picks the
+  greenest AWS region per ElectricityMap forecast and launches the Fargate
+  task there. Current Router queries ElectricityMap for the report-footer
+  reading only.
+
+Parameters:
+  EnvName:
+    Type: String
+    AllowedValues: [dev, staging, prod]
+    Default: dev
+  ElectricityMapZone:
+    Type: String
+    Description: ElectricityMap zone for us-west-2 carbon reading.
+    Default: US-NW-BPAT
+  LlmMonthlyBudgetUsd:
+    Type: Number
+    Default: 15
+    Description: |
+      MVP safety-net alarm threshold for LLM spend (translate + assess
+      OpenRouter calls). Tripwire, not a production cap.
+  PipelineMonthlyBudgetUsd:
+    Type: Number
+    Default: 40
+    Description: |
+      MVP safety-net alarm threshold for total pipeline spend (Fargate +
+      S3 + LLM + egress + ECR).
+
+Globals:
+  Function:
+    Runtime: python3.11
+    Tracing: Active
+    Environment:
+      Variables:
+        FISHFLOW_ENV: !Ref EnvName
+        FISHFLOW_LLM_SECRET_ID: fishflow/llm/openrouter
+        FISHFLOW_ELECTRICITYMAP_SECRET_ID: fishflow/electricitymap/api_key
+        FISHFLOW_INPUT_BUCKET: !Ref InputBucket
+        FISHFLOW_OUTPUT_BUCKET: !Ref OutputBucket
+        FISHFLOW_ECS_CLUSTER: !Ref PipelineCluster
+        FISHFLOW_TASK_DEFINITION: !Ref PipelineTaskDefinition
+        FISHFLOW_ELECTRICITYMAP_ZONE: !Ref ElectricityMapZone
+
+Resources:
+  # ---- S3 ------------------------------------------------------------------
+  # Notification wiring lives on RouterFunction.Events.InputUploaded so SAM
+  # auto-resolves the circular dependency between Bucket and Function.
+  InputBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub fishflow-${EnvName}-inputs-${AWS::AccountId}
+      LifecycleConfiguration:
+        Rules:
+          - Id: AgeOutInputs
+            Status: Enabled
+            ExpirationInDays: 30
+
+  OutputBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub fishflow-${EnvName}-outputs-${AWS::AccountId}
+      # No lifecycle rule — assess.json + report.pdf are durable per
+      # aws.md §11.1. Add per-user retention rules in v2.
+
+  # ---- ECR repo for the Fargate container image ----------------------------
+  PipelineImageRepo:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Sub fishflow-${EnvName}-pipeline
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {
+            "rules": [{
+              "rulePriority": 1,
+              "description": "Keep last 5 images",
+              "selection": {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 5},
+              "action": {"type": "expire"}
+            }]
+          }
+
+  # ---- ECS cluster + Fargate task definition -------------------------------
+  PipelineCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Sub fishflow-${EnvName}-pipeline
+      CapacityProviders: [FARGATE]
+      ClusterSettings:
+        - Name: containerInsights
+          Value: enabled
+
+  # PipelineTaskExecutionRole — Fargate uses this to pull the image + write
+  # logs. Distinct from PipelineTaskRole, which the running container assumes.
+  PipelineTaskExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+
+  # PipelineTaskRole — the running container assumes this for S3 +
+  # Secrets Manager + CloudWatch access. Separate from the execution role.
+  PipelineTaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: pipeline-s3-secrets-cloudwatch
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:ListBucket]
+                Resource:
+                  - !Sub arn:aws:s3:::${InputBucket}
+                  - !Sub arn:aws:s3:::${InputBucket}/*
+              - Effect: Allow
+                Action: [s3:PutObject]
+                Resource: !Sub arn:aws:s3:::${OutputBucket}/*
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:fishflow/llm/openrouter-*
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    cloudwatch:namespace: FishFlow/PipelineStep
+
+  PipelineLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/ecs/fishflow-${EnvName}-pipeline
+      RetentionInDays: 14
+
+  PipelineTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub fishflow-${EnvName}-pipeline
+      Cpu: '2048'        # 2 vCPU — right-size after first CloudWatch readings
+      Memory: '8192'     # 8 GB — solve is memory-bound on the cloud CPU
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      ExecutionRoleArn: !GetAtt PipelineTaskExecutionRole.Arn
+      TaskRoleArn: !GetAtt PipelineTaskRole.Arn
+      ContainerDefinitions:
+        - Name: pipeline
+          Image: !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/fishflow-${EnvName}-pipeline:latest
+          Essential: true
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref PipelineLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: pipeline
+          Environment:
+            - Name: FISHFLOW_INPUT_BUCKET
+              Value: !Ref InputBucket
+            - Name: FISHFLOW_OUTPUT_BUCKET
+              Value: !Ref OutputBucket
+            - Name: FISHFLOW_LLM_SECRET_ID
+              Value: fishflow/llm/openrouter
+            - Name: FISHFLOW_ALLOW_CHECKMESH_WARNINGS
+              Value: '1'
+
+  # ---- Router Lambda (S3 event → ecs.run_task) -----------------------------
+  RouterFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../handlers/router/
+      Handler: handler.lambda_handler
+      MemorySize: 256
+      Timeout: 30
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource:
+                - !Sub arn:aws:s3:::${InputBucket}/*
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource:
+                - !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:fishflow/electricitymap/api_key-*
+            - Effect: Allow
+              Action: ecs:RunTask
+              Resource: !Ref PipelineTaskDefinition
+            - Effect: Allow
+              Action: iam:PassRole
+              Resource:
+                - !GetAtt PipelineTaskExecutionRole.Arn
+                - !GetAtt PipelineTaskRole.Arn
+      # S3 notification is attached out-of-band post-deploy — see
+      # deploy/README.md §5 "Wire S3 → Router notification". SAM's Events.S3
+      # creates a circular dep when both bucket + function live in the same
+      # template; two-phase deploy is the canonical workaround.
+
+  # Lambda permission allowing S3 to invoke RouterFunction. Created up-front
+  # so the post-deploy `put-bucket-notification-configuration` step doesn't
+  # need a follow-up permission grant.
+  RouterFromS3Permission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref RouterFunction
+      Principal: s3.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub arn:aws:s3:::fishflow-${EnvName}-inputs-${AWS::AccountId}
+
+  # ---- API Lambdas ---------------------------------------------------------
+  # Shared HTTP API — both API Lambdas attach to it. CORS open for v1 MVP
+  # (any origin); tighten to the frontend's deployed hostname once known.
+  PublicApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref EnvName
+      CorsConfiguration:
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [content-type, authorization]
+        AllowOrigins: ['*']
+        MaxAge: 600
+
+  UploadUrlFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../handlers/api/
+      Handler: upload_url.lambda_handler
+      MemorySize: 256
+      Timeout: 10
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub arn:aws:s3:::${InputBucket}/*
+      Events:
+        UploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PublicApi
+            Method: POST
+            Path: /requests
+
+  ResultFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../handlers/api/
+      Handler: result.lambda_handler
+      MemorySize: 256
+      Timeout: 10
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: [s3:GetObject, s3:HeadObject]
+              Resource: !Sub arn:aws:s3:::${OutputBucket}/*
+      Events:
+        Result:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PublicApi
+            Method: GET
+            Path: /requests/{request_id}/result
+
+  # ---- Cost-budget alarms (aws.md §10 hard constraint) --------------------
+  LlmMonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub fishflow-${EnvName}-llm-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref LlmMonthlyBudgetUsd
+          Unit: USD
+
+  PipelineMonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub fishflow-${EnvName}-pipeline-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref PipelineMonthlyBudgetUsd
+          Unit: USD
+
+Outputs:
+  InputBucketName:
+    Value: !Ref InputBucket
+  OutputBucketName:
+    Value: !Ref OutputBucket
+  PipelineImageRepoUri:
+    Value: !GetAtt PipelineImageRepo.RepositoryUri
+  PipelineClusterName:
+    Value: !Ref PipelineCluster
+  HttpApiEndpoint:
+    Value: !Sub https://${PublicApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvName}
+    Description: Public API base URL — POST /requests and GET /requests/{id}/result. Frontend consumes this.

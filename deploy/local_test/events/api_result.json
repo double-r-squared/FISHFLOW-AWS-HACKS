@@ -1,0 +1,13 @@
+{
+  "_comment": "Mock HTTP API event for GET /requests/{request_id}/result.",
+  "version": "2.0",
+  "routeKey": "GET /requests/{request_id}/result",
+  "rawPath": "/requests/local-test-0001/result",
+  "pathParameters": {"request_id": "local-test-0001"},
+  "requestContext": {
+    "http": {
+      "method": "GET",
+      "path": "/requests/local-test-0001/result"
+    }
+  }
+}

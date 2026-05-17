@@ -1,0 +1,21 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "fishflow-dev"
+
+[default.build.parameters]
+template = "template.yaml"
+cached = true
+parallel = true
+
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+resolve_s3 = true
+# Region locked 2026-05-16: us-west-2 (Oregon). Matches the ElectricityMap
+# zone US-NW-PACW the carbon scheduler defaults to, and is the right home
+# for a chinook-focused biology pipeline.
+region = "us-west-2"
+
+[default.local_invoke.parameters]
+# Hook for `sam local invoke` — events live in deploy/local_test/events/.

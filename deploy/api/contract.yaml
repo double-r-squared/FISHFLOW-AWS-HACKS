@@ -1,0 +1,326 @@
+openapi: 3.0.3
+info:
+  title: FishFlow Biology Pipeline API
+  description: |
+    Public API for the FishFlow fishway-design biology verdict pipeline.
+
+    **v1 MVP architecture (single region us-west-2):**
+
+    1. Client POSTs `/requests` with species + life_stage → receives a
+       `request_id` and two presigned S3 PUT URLs (one for sketch.stl, one
+       for input.json).
+    2. Client uploads both files directly to S3 via those presigned URLs.
+       STL files can exceed API Gateway's 10 MB payload limit, so direct
+       S3 upload is the only safe path.
+    3. The .stl upload triggers the Router Lambda, which records the
+       carbon-intensity reading and launches a Fargate task running the
+       OpenFOAM container.
+    4. Client polls `/requests/{request_id}/result` until 200 (verdict +
+       presigned download URL).
+
+    **Owner:** AWS agent (deploy/) authors this contract; web_dev agent
+    (frontend/) consumes it. Do not break this contract without
+    coordinating with the web_dev agent (aws.md §10).
+
+    **Verdict semantics (aws.md §11.4):** FISH_FRIENDLY / MARGINAL /
+    NOT_FISH_FRIENDLY all return HTTP 200 from `/result`. The verdict
+    label lives in the body. MARGINAL means "any driver within 0-20% of
+    threshold" — screening-only semantics downstream consumers depend on.
+
+    **Geometric fields are STL-measured (aws.md §11.3, HANDOFF §7):**
+    `slot_width_m`, `pool_length_m`, `pool_width_m`, `pool_count` are
+    NOT user_parameters fields. The uploaded input.json is server-side
+    validated against the dev/ user_parameters schema; presence of any
+    retired geometric field causes the pipeline to fail fast and the
+    result endpoint to return 500 with the validation error.
+
+  version: 0.2.0-draft
+
+servers:
+  - url: https://api.fishflow.example.com
+    description: Production (placeholder — actual URL set after first `sam deploy`)
+  - url: http://localhost:3000
+    description: Local — `sam local start-api`
+
+tags:
+  - name: requests
+    description: Submit a fishway-design assessment and retrieve results.
+  - name: meta
+    description: Service health + capability discovery.
+
+paths:
+  /requests:
+    post:
+      tags: [requests]
+      summary: Reserve a request_id and get presigned upload URLs
+      description: |
+        Returns presigned PUT URLs for the client to upload sketch.stl and
+        input.json directly to S3. URLs expire in 15 minutes.
+
+        The .stl upload completing is what triggers the pipeline — make
+        sure input.json is uploaded first.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadRequest'
+      responses:
+        '202':
+          description: request_id reserved; URLs issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResponse'
+        '400':
+          description: Unsupported species/life_stage combination.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /requests/{request_id}/result:
+    get:
+      tags: [requests]
+      summary: Fetch verdict + report once pipeline completes
+      description: |
+        - 200 once both report.pdf and assess.json are present in S3 outputs.
+          Returns the verdict label + presigned download URLs. ALL three
+          verdict states (FISH_FRIENDLY / MARGINAL / NOT_FISH_FRIENDLY)
+          return 200 (aws.md §11.4).
+        - 409 if the pipeline is still running. Client should poll.
+        - 500 if the Fargate task failed (validation error, OpenFOAM
+          divergence, LLM provider outage, etc.). Body carries the failure
+          reason.
+        - 404 if request_id is unknown.
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Verdict + report URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestResult'
+        '404':
+          description: Unknown request_id.
+        '409':
+          description: Pipeline still running — poll again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Pipeline failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /species:
+    get:
+      tags: [meta]
+      summary: List supported species + life_stages with scaffold_state flags
+      responses:
+        '200':
+          description: Species catalog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpeciesCatalog'
+
+  /healthz:
+    get:
+      tags: [meta]
+      summary: Liveness probe
+      responses:
+        '200':
+          description: Service healthy.
+
+components:
+  schemas:
+    UploadRequest:
+      type: object
+      required: [species, life_stage]
+      additionalProperties: false
+      properties:
+        species:
+          type: string
+          example: chinook
+          description: Must match a directory under dev/knowledge/species/. Use GET /species to discover.
+        life_stage:
+          type: string
+          enum: [adult, juvenile]
+
+    UploadResponse:
+      type: object
+      required: [request_id, stl_upload_url, input_json_upload_url, result_url, expires_in_seconds]
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        stl_upload_url:
+          type: string
+          format: uri
+          description: Presigned PUT URL for sketch.stl. Upload first.
+        input_json_upload_url:
+          type: string
+          format: uri
+          description: Presigned PUT URL for input.json. Upload before sketch.stl (the .stl arrival triggers the pipeline).
+        result_url:
+          type: string
+          format: uri
+          description: Relative path for polling the result endpoint.
+        expires_in_seconds:
+          type: integer
+          example: 900
+
+    UserParameters:
+      type: object
+      description: |
+        The body of the uploaded input.json. Server-side validated against
+        dev/fishflow/translate/user_parameters_schema.py at pipeline start.
+        Geometric fields are STL-measured by BYOM, not user-typed — their
+        presence here causes the pipeline to fail fast.
+      required: [water_depth_m, discharge_cms, slope_pct, biological_pool_count]
+      additionalProperties: false
+      properties:
+        water_depth_m:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+        discharge_cms:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+        slope_pct:
+          type: number
+          format: double
+          minimum: 0
+        biological_pool_count:
+          type: integer
+          minimum: 1
+
+    InputJson:
+      type: object
+      description: Full shape of the input.json the client uploads to the presigned URL.
+      required: [user_parameters, design_question, template, species, life_stage]
+      additionalProperties: false
+      properties:
+        user_parameters:
+          $ref: '#/components/schemas/UserParameters'
+        design_question:
+          type: string
+          maxLength: 1024
+        template:
+          type: string
+          enum: [vertical_slot]
+        species:
+          type: string
+        life_stage:
+          type: string
+          enum: [adult, juvenile]
+
+    RequestResult:
+      type: object
+      required: [request_id, verdict, confidence, report_url, assess_url, region, carbon_intensity_g_co2_per_kwh]
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        verdict:
+          type: string
+          enum: [FISH_FRIENDLY, MARGINAL, NOT_FISH_FRIENDLY]
+        confidence:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: Capped at 0.5 for scaffold-state species (HANDOFF §6).
+        scaffold_state:
+          type: boolean
+        drivers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Driver'
+        report_url:
+          type: string
+          format: uri
+          description: Presigned S3 URL for report.pdf, 1-hour TTL.
+        assess_url:
+          type: string
+          format: uri
+          description: Presigned S3 URL for the durable assess.json (aws.md §11.1).
+        region:
+          type: string
+          example: us-west-2
+          description: AWS region the Fargate task ran in. Always us-west-2 in v1.
+        carbon_intensity_g_co2_per_kwh:
+          type: number
+          format: double
+          nullable: true
+          description: |
+            ElectricityMap reading at submit time for the run region.
+            Null if ElectricityMap was unreachable — pipeline still runs.
+            Reported in the PDF footer too.
+        run_seconds:
+          type: number
+          format: double
+          description: End-to-end Fargate task wall-clock.
+
+    Driver:
+      type: object
+      required: [rule, status, location_hint]
+      properties:
+        rule:
+          type: string
+        status:
+          type: string
+          enum: [PASS, MARGINAL, FAIL]
+        measured_value:
+          type: number
+          format: double
+        threshold:
+          type: number
+          format: double
+        location_hint:
+          type: string
+          description: May contain (*...) asterisks marking provisional thresholds. Preserve verbatim (aws.md §11.6).
+        _provisional:
+          type: boolean
+
+    SpeciesCatalog:
+      type: object
+      required: [species]
+      properties:
+        species:
+          type: array
+          items:
+            type: object
+            required: [name, life_stages]
+            properties:
+              name: {type: string}
+              life_stages:
+                type: array
+                items:
+                  type: object
+                  required: [name, scaffold_state]
+                  properties:
+                    name: {type: string, enum: [adult, juvenile]}
+                    scaffold_state: {type: boolean}
+
+    Error:
+      type: object
+      required: [error_code, message]
+      properties:
+        error_code:
+          type: string
+          example: RETIRED_GEOMETRIC_FIELD_IN_USER_PARAMETERS
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true

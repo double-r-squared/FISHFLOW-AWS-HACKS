@@ -1,0 +1,22 @@
+{
+  "_comment": "Mock S3 ObjectCreated event for the Router Lambda. Sketch.stl arrival on the input bucket triggers pipeline dispatch.",
+  "Records": [
+    {
+      "eventVersion": "2.1",
+      "eventSource": "aws:s3",
+      "awsRegion": "us-west-2",
+      "eventName": "ObjectCreated:Put",
+      "s3": {
+        "bucket": {
+          "name": "fishflow-dev-inputs-226996537797",
+          "arn": "arn:aws:s3:::fishflow-dev-inputs-226996537797"
+        },
+        "object": {
+          "key": "inputs/local-test-0001/sketch.stl",
+          "size": 12345,
+          "eTag": "stub"
+        }
+      }
+    }
+  ]
+}
