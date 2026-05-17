@@ -681,7 +681,7 @@ def _find_vtk_path(case_dir: Path) -> Path | None:
     vtk_dir = case_dir / "VTK"
     if not vtk_dir.is_dir():
         return None
-    candidates = sorted(vtk_dir.glob("case_*.vtk"))
+    candidates = sorted(vtk_dir.glob(f"{case_dir.name}_*.vtk"))
     if not candidates:
         return None
     return candidates[-1]
@@ -924,7 +924,7 @@ def _detect_outlet_jet_via_stream(
     if patch_cell_centers_x.size == 0 or patch_velocity_magnitude.size == 0:
         return 0.0, 0, (), ()
     if time_step is None:
-        candidates = sorted((case_dir / "VTK").glob("case_*.vtk"))
+        candidates = sorted((case_dir / "VTK").glob(f"{case_dir.name}_*.vtk"))
         if not candidates:
             return 0.0, 0, (), ()
         def _t_of(p: Path) -> int:
@@ -934,10 +934,10 @@ def _detect_outlet_jet_via_stream(
                 return -1
         case_vtk = max(candidates, key=_t_of)
     else:
-        case_vtk = case_dir / "VTK" / f"case_{int(time_step)}.vtk"
+        case_vtk = case_dir / "VTK" / f"{case_dir.name}_{int(time_step)}.vtk"
         if not case_vtk.is_file():
-            # Fall back to the latest case_*.vtk.
-            candidates = sorted((case_dir / "VTK").glob("case_*.vtk"))
+            # Fall back to the latest <case_dir.name>_*.vtk.
+            candidates = sorted((case_dir / "VTK").glob(f"{case_dir.name}_*.vtk"))
             if not candidates:
                 return 0.0, 0, (), ()
             case_vtk = candidates[-1]

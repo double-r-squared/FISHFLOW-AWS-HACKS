@@ -469,11 +469,12 @@ def build_chamber_descriptors(
     raising (backwards-compatible with the legacy
     no-thresholds-no-extractor path).
     """
-    # Resolve the volumetric VTK path. Use the latest case_<t>.vtk.
+    # Resolve the volumetric VTK path. foamToVTK uses the case_dir basename
+    # as filename prefix, so pattern is <case_dir.name>_<t>.vtk.
     vtk_dir = case_dir / "VTK"
     if not vtk_dir.is_dir():
         return None
-    candidates = sorted(vtk_dir.glob("case_*.vtk"))
+    candidates = sorted(vtk_dir.glob(f"{case_dir.name}_*.vtk"))
     if not candidates:
         return None
     def _t_of(p: Path) -> int:

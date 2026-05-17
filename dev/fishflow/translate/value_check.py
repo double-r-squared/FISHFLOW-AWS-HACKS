@@ -227,6 +227,12 @@ def main() -> int:
                    help="OpenFOAM case directory (must contain 0/U, 0/k, etc.)")
     p.add_argument("--input", type=Path, required=True,
                    help="Input JSON with user_parameters")
+    p.add_argument("--mesh", type=Path, default=None,
+                   help="Optional mesh directory holding geometric_descriptors.json "
+                        "(BYOM-generated case dir). When set, descriptors are loaded "
+                        "from here. Otherwise loaded from --case, which step_mesh "
+                        "populates by copying from the mesh dir — required when "
+                        "value_check runs before step_mesh (e.g., inside step_translate).")
     p.add_argument("--tolerance-pct", type=float, default=5.0,
                    help="Allowed relative disagreement per value (default 5%%)")
     args = p.parse_args()
@@ -234,12 +240,14 @@ def main() -> int:
     with args.input.open() as f:
         input_data = json.load(f)
     user_parameters = input_data.get("user_parameters", {})
-    # Subtask 47: descriptors travel with the case dir.
+    # Subtask 47: descriptors travel with the case dir, but inside step_translate
+    # they aren't copied there yet — prefer the mesh dir when the caller passes it.
     from fishflow.geometry.slot_detection import (
         load_geometric_descriptors,
         to_json_dict,
     )
-    descriptors = to_json_dict(load_geometric_descriptors(args.case))
+    descriptors_dir = args.mesh if args.mesh is not None else args.case
+    descriptors = to_json_dict(load_geometric_descriptors(descriptors_dir))
     expected = compute_derived_values(user_parameters, descriptors)
 
     try:

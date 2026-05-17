@@ -214,9 +214,9 @@ def _render_driver_failures_plate(case_dir: Path, drivers: list,
     if not vtk_dir.is_dir():
         print("    (driver_failures: no VTK/ — render step hasn't run; skipping)")
         return
-    vtk_files = sorted(vtk_dir.glob("case_*.vtk"))
+    vtk_files = sorted(vtk_dir.glob(f"{case_dir.name}_*.vtk"))
     if not vtk_files:
-        print("    (driver_failures: no case_*.vtk in VTK/; skipping)")
+        print("    (driver_failures: no VTK case files in VTK/; skipping)")
         return
     plates_dir = case_dir / "_plates"
     output = plates_dir / "driver_failures.png"

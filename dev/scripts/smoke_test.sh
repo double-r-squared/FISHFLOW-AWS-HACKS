@@ -141,11 +141,12 @@ require_api_key() {
 }
 
 provider_args() {
-  # Translator: Haiku is sufficient (structured JSON-to-config task, no errors observed)
+  # Translator: Sonnet. Haiku was originally chosen for structured config emission
+  # but produced hallucinations on this task — user requirement is Sonnet.
   if [[ -n "${OPENROUTER_API_KEY:-}" ]]; then
-    echo "--provider openrouter --model anthropic/claude-haiku-4.5"
+    echo "--provider openrouter --model anthropic/claude-sonnet-4.5"
   else
-    echo "--provider claude --model claude-haiku-4-5-20251001"
+    echo "--provider claude --model claude-sonnet-4-5"
   fi
 }
 
@@ -186,9 +187,27 @@ step_translate() {
   echo "    Log: $log_file"
   echo "    Input: $INPUT_FILE"
   read -ra args <<< "$(provider_args)"
+
+  # Resolve mesh override dir (mirrors step_mesh's MESH_OVERRIDE handling).
+  # When MESH_OVERRIDE is set, pass --mesh so the translator reads
+  # geometric_descriptors.json from that dir (BYOM-generated descriptors).
+  # When unset, omit --mesh — run_translator.py falls back to
+  # knowledge/templates/<template>/geometric_descriptors.json per its own contract.
+  local mesh_args=()
+  if [[ -n "${MESH_OVERRIDE:-}" ]]; then
+    local mesh_dir
+    if [[ -d "$MESH_OVERRIDE" ]]; then
+      mesh_dir="$MESH_OVERRIDE"
+    else
+      mesh_dir="$(dirname "$MESH_OVERRIDE")"
+    fi
+    mesh_args=(--mesh "$mesh_dir")
+  fi
+
   "$PY" scripts/run_translator.py \
     --input "$INPUT_FILE" \
     --output "$case_dir" \
+    "${mesh_args[@]}" \
     "${args[@]}" 2>&1 | tee "$log_file"
   local translator_rc="${PIPESTATUS[0]}"
   if [[ "$translator_rc" -ne 0 ]]; then
@@ -202,7 +221,7 @@ step_translate() {
   # FISHFLOW_ALLOW_VALUE_DRIFT=1 overrides for explicit non-canonical experiments.
   echo "" | tee -a "$log_file"
   echo "    Verifying Translator output matches canonical derived values..." | tee -a "$log_file"
-  if "$PY" -m fishflow.translate.value_check --case "$case_dir" --input "$INPUT_FILE" 2>&1 | tee -a "$log_file"; then
+  if "$PY" -m fishflow.translate.value_check --case "$case_dir" "${mesh_args[@]}" --input "$INPUT_FILE" 2>&1 | tee -a "$log_file"; then
     :
   else
     echo "    value_check FAILED — Translator output disagrees with canonical formulas" | tee -a "$log_file"

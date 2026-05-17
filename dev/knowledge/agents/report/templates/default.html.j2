@@ -477,7 +477,7 @@ Cell count: {{ biology.metrics.velocity_magnitude.n_cells }}.
 {% set pockets = biology.metrics.get('pockets') if biology.metrics else None %}
 {% if pockets is not none %}
 <h3>Pocket statistics (resting-pool detection)</h3>
-{% set declared_pool_count = (biology.input.user_parameters.pool_count
+{% set declared_pool_count = (biology.input.user_parameters.biological_pool_count
                               if biology.input is defined
                                  and biology.input.user_parameters is defined
                               else None) %}

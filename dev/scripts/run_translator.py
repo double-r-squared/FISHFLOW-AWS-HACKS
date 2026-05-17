@@ -251,8 +251,15 @@ def _resolve_log_dir() -> Path:
 
 
 def _run_in_container(case_dir: Path, *cmd: str) -> int:
-    """Run a command inside the fishflow/openfoam:12 container with case_dir mounted."""
+    """Run a command inside the fishflow/openfoam:12 container with case_dir mounted.
+
+    FISHFLOW_NATIVE_OPENFOAM=1 invokes the OpenFOAM utility directly with
+    cwd=case_dir (Fargate / inside-the-OpenFOAM-container path, where nested
+    Docker isn't available). Mirrors run_render.py's gate.
+    """
     case_dir = case_dir.resolve()
+    if os.environ.get("FISHFLOW_NATIVE_OPENFOAM") == "1":
+        return subprocess.call(list(cmd), cwd=str(case_dir))
     docker_cmd = [
         "docker", "run", "--rm",
         "-v", f"{case_dir}:/case",

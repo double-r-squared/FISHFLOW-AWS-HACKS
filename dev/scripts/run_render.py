@@ -53,21 +53,30 @@ def main() -> int:
 
     print(f"==> Rendering plates for: {case_dir}")
 
-    # Step 1: foamToVTK in container
-    print("    Running foamToVTK in container (latest time only)...")
-    rc = subprocess.call([
-        "docker", "run", "--rm",
-        "-v", f"{case_dir}:/case",
-        "-w", "/case",
-        args.vtk_image,
-        "foamToVTK", "-latestTime",
-    ])
+    # Step 1: foamToVTK to convert OpenFOAM fields → VTK.
+    # FISHFLOW_NATIVE_OPENFOAM=1 invokes foamToVTK directly (Fargate / inside-the-
+    # OpenFOAM-container path, where nested Docker isn't available).
+    # Default wraps in docker, mirroring smoke_test.sh's openfoam_exec helper.
+    if os.environ.get("FISHFLOW_NATIVE_OPENFOAM") == "1":
+        print("    Running foamToVTK natively (latest time only)...")
+        rc = subprocess.call(["foamToVTK", "-latestTime"], cwd=str(case_dir))
+    else:
+        print("    Running foamToVTK in container (latest time only)...")
+        rc = subprocess.call([
+            "docker", "run", "--rm",
+            "-v", f"{case_dir}:/case",
+            "-w", "/case",
+            args.vtk_image,
+            "foamToVTK", "-latestTime",
+        ])
     if rc != 0:
         print(f"ERROR: foamToVTK failed with exit {rc}", file=sys.stderr)
         return rc
 
-    # Step 2: locate the VTK file (expected pattern: VTK/case_<time>.vtk)
-    vtk_files = sorted(glob.glob(str(case_dir / "VTK" / "case_*.vtk")))
+    # Step 2: locate the VTK file. foamToVTK names it after the case_dir's
+    # basename (e.g., VTK/<basename>_<time>.vtk). Patch-subdir files like
+    # VTK/inlet/inlet_<time>.vtk live one dir deeper and don't cross-match.
+    vtk_files = sorted(glob.glob(str(case_dir / "VTK" / f"{case_dir.name}_*.vtk")))
     if not vtk_files:
         print(f"ERROR: no VTK files found in {case_dir}/VTK/ after foamToVTK",
               file=sys.stderr)
