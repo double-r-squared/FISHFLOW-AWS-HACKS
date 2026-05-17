@@ -53,6 +53,9 @@ dev/reports/*
 # Research PDFs — large, copyrighted, travel separately from source
 *.pdf
 
+# Project handoff doc — internal-only, travels separately
+HANDOFF.md
+
 # Nutshell — local server state and API key
 .nutshell-api-key
 .nutshell-server.pid
