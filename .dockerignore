@@ -1,0 +1,51 @@
+# Excluded from Docker build context for two reasons:
+# (1) SECURITY — never bake secrets, credentials, or local config into images
+# (2) IMAGE SIZE — exclude scratch + cache + previous run output
+
+# ---- secrets / credentials (hard exclusion) ----
+**/.env
+**/.env.*
+**/secrets.local.json
+**/credentials.json
+**/.aws/
+
+# ---- local pipeline scratch + prior-run output ----
+# Lifecycle-aging case dirs + report PDFs from prior local runs.
+dev/.tmp/
+dev/logs/
+dev/reports/
+
+# ---- python / build artifacts ----
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/.pytest_cache/
+**/.ruff_cache/
+**/.mypy_cache/
+**/*.egg-info/
+**/.venv/
+**/venv/
+**/.python-version
+
+# ---- SAM / Terraform build outputs ----
+deploy/iac/.aws-sam/
+deploy/iac/samconfig.toml.local
+
+# ---- git ----
+.git/
+.gitignore
+**/.gitignore
+
+# ---- editor / OS junk ----
+**/.DS_Store
+**/.vscode/
+**/.idea/
+**/*.swp
+
+# ---- audit notes (informational only; not needed at runtime) ----
+deploy/_audit_note_*.md
+dev/subtasks/_audit_note_*.md
+
+# ---- the Dockerfile + container build context itself ----
+# Don't need to ship the build context inside the image
+deploy/containers/

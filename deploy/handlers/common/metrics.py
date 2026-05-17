@@ -1,15 +1,21 @@
 """CloudWatch custom-metric emission.
 
-aws.md §6 specifies the metric surface. aws.md §11.2 requires every per-
-request metric to carry `species`, `life_stage`, and `scaffold_state`
-dimensions so cost dashboards can split audited-vs-scaffold spend.
+aws.md §6 + §11.2: every per-request metric MUST carry `species`,
+`life_stage`, and `scaffold_state` dimensions so cost dashboards can
+split audited-vs-scaffold spend.
 
-Called from inside the Fargate pipeline container per step.
+Failure to emit a metric is logged but NEVER fails the pipeline run —
+the user-facing artifact (report.pdf + assess.json) is what matters.
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
+
+import boto3
+
+logger = logging.getLogger(__name__)
 
 NAMESPACE = "FishFlow/PipelineStep"
 
@@ -18,33 +24,90 @@ Step = Literal["translate", "mesh", "solve", "render", "assess", "report"]
 
 @dataclass(frozen=True)
 class RequestTags:
-    """Per-request tagging surface — every metric MUST carry these.
-
-    `scaffold_state` is derived from thresholds.json at request-resolve time;
-    cost dashboards split traffic by it (aws.md §11.2).
-    """
-
     request_id: str
     species: str
     life_stage: str
     scaffold_state: bool
 
 
-def emit_wall_clock(step: Step, wall_clock_seconds: float, tags: RequestTags) -> None:
-    """Emit per-step wall-clock to CloudWatch with the audit-required dimensions.
-
-    Stub — real implementation calls cloudwatch.put_metric_data. Wired as a
-    typed surface so the pipeline entrypoint compiles against the contract
-    from day one.
-    """
-    raise NotImplementedError("Wire to boto3 cloudwatch client during first deploy")
+def _base_dimensions(tags: RequestTags) -> list[dict[str, str]]:
+    return [
+        {"Name": "Species", "Value": tags.species},
+        {"Name": "LifeStage", "Value": tags.life_stage},
+        {"Name": "ScaffoldState", "Value": "true" if tags.scaffold_state else "false"},
+    ]
 
 
-def emit_llm_cost(step: Step, usd: float, tags: RequestTags) -> None:
-    raise NotImplementedError
+def _emit(metrics: list[dict], *, cw_client: Any = None) -> None:
+    import os
+    cw = cw_client or boto3.client(
+        "cloudwatch",
+        region_name=os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION"),
+    )
+    try:
+        cw.put_metric_data(Namespace=NAMESPACE, MetricData=metrics)
+    except Exception as exc:
+        logger.warning("CloudWatch put_metric_data failed: %s", exc)
 
 
-def emit_carbon_intensity(g_co2_per_kwh: float, region: str, tags: RequestTags) -> None:
-    """Carbon reading at submit time. Same dimensions so cost + carbon
-    dashboards align."""
-    raise NotImplementedError
+def emit_wall_clock(
+    step: Step,
+    wall_clock_seconds: float,
+    tags: RequestTags,
+    *,
+    cw_client: Any = None,
+) -> None:
+    dimensions = _base_dimensions(tags) + [{"Name": "Step", "Value": step}]
+    _emit(
+        [
+            {
+                "MetricName": "WallClockSeconds",
+                "Dimensions": dimensions,
+                "Value": float(wall_clock_seconds),
+                "Unit": "Seconds",
+            }
+        ],
+        cw_client=cw_client,
+    )
+
+
+def emit_llm_cost(
+    step: Step,
+    usd: float,
+    tags: RequestTags,
+    *,
+    cw_client: Any = None,
+) -> None:
+    dimensions = _base_dimensions(tags) + [{"Name": "Step", "Value": step}]
+    _emit(
+        [
+            {
+                "MetricName": "LlmCostUsd",
+                "Dimensions": dimensions,
+                "Value": float(usd),
+                "Unit": "None",
+            }
+        ],
+        cw_client=cw_client,
+    )
+
+
+def emit_carbon_intensity(
+    g_co2_per_kwh: float,
+    region: str,
+    tags: RequestTags,
+    *,
+    cw_client: Any = None,
+) -> None:
+    dimensions = _base_dimensions(tags) + [{"Name": "Region", "Value": region}]
+    _emit(
+        [
+            {
+                "MetricName": "CarbonIntensityGramsPerKwh",
+                "Dimensions": dimensions,
+                "Value": float(g_co2_per_kwh),
+                "Unit": "None",
+            }
+        ],
+        cw_client=cw_client,
+    )
