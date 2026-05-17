@@ -1,6 +1,6 @@
 # Removed PDFs — manifest + acquisition pointers
 
-The fork ships **without** the biology/physiology reference PDFs to keep the download lean (~175 MB of PDFs vs ~3 MB of code+docs). The agents need these references to do serious biology drafting work. Acquire them from one of the sources below before invoking the BIOLOGY DRAFTING role on substantive research tasks.
+This repo ships **without** the biology/physiology reference PDFs to keep the download lean (~175 MB of PDFs vs ~3 MB of code+docs). The agents need these references to do serious biology drafting work. Acquire them from one of the sources below before invoking the BIOLOGY DRAFTING role on substantive research tasks.
 
 ## What was here
 
@@ -23,18 +23,18 @@ The fork ships **without** the biology/physiology reference PDFs to keep the dow
 
 Three options, in increasing effort:
 
-1. **Parent repo (if you have access).** The original FishFlow repo at `/home/nate/FishFlow/knowledge/species/general/` has all of these in place. Copy the directory contents over the empty subset directory.
+1. **Local archive.** If you have an existing checkout of these PDFs from a prior FishFlow setup, copy the directory contents into this directory.
 
-2. **`github.com/double-r-squared/SpeciesData`** (per project convention). The user mirrors the reference PDF set to a public GitHub repo. Clone that and copy the PDFs into this directory.
+2. **`github.com/double-r-squared/SpeciesData`** (project convention). The maintainer mirrors the reference PDF set to a separate GitHub repo. Clone it and copy the PDFs into this directory.
 
 3. **Original sources.** Each PDF is from a published source (peer-reviewed journal, federal regulatory document, or grey literature). Acquire from the original publisher if mirroring isn't available; cite + log in `docs/sources.md`.
 
-## What the fork CAN do without these PDFs
+## What this repo CAN do without these PDFs
 
 - Run the full pipeline (translate → mesh → solve → render → assess → report) — the verdict engine only reads `thresholds.json`, not the PDFs
 - Use the pre-computed biology research artifacts in `docs/biology_research/` — those documents quote the relevant passages from the PDFs and synthesize findings; ~90% of the audit-trail context is captured there
 
-## What the fork CANNOT do without these PDFs
+## What this repo CANNOT do without these PDFs
 
 - Comprehensive new biology research subtasks — the BIOLOGY DRAFTING role's "study-and-cite" pattern depends on reading source documents directly
 - Acquiring the PDFs is a hard prerequisite for any subtask spec'd as "comprehensive species refresh" or "threshold-source audit"
