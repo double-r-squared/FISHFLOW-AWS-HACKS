@@ -2,18 +2,56 @@
 .env
 .env.local
 .env.*
+.envrc
+.direnv/
 
-# macOS
+# OS
 .DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.*.bak
 
 # Python
 __pycache__/
 *.pyc
 *.pyo
+*.egg
+*.egg-info/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+build/
+dist/
+.tox/
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
 
 # Pipeline runtime scratch
 .tmp/
+
+# Pipeline runtime outputs — preserve dirs via .gitkeep, ignore contents
+dev/logs/*
+!dev/logs/.gitkeep
+dev/reports/*
+!dev/reports/.gitkeep
+
+# Research PDFs — large, copyrighted, travel separately from source
+*.pdf
 
 # Nutshell — local server state and API key
 .nutshell-api-key
