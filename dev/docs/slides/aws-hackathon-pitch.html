@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>FishFlow / AWS Hackathon Pitch</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    /* Palette: deep slate-navy, off-white, cool river-cyan accent.
+       Photo-first hero design: photos full-bleed with dark gradient
+       overlays. Diagram slides use solid dark slate with a light card. */
+    :root {
+      --bg: #0F1B2A;
+      --bg-deep: #08101A;
+      --ink: #ECF1F6;
+      --ink-soft: rgba(236, 241, 246, 0.92);
+      --accent: #5FB4DC;
+      --quiet: #7E92A8;
+      --rule: rgba(236, 241, 246, 0.12);
+      --diagram-card: #FAF8F2;
+      --diagram-ink: #1F2E3D;
+      --diagram-accent: #B85C38;
+      --pass-bg: rgba(43, 110, 60, 0.14);
+      --pass-fg: #2B6E3C;
+      --pass-border: rgba(43, 110, 60, 0.5);
+      --serif: "Cormorant Garamond", "Iowan Old Style", Georgia, "Times New Roman", serif;
+      --sans: system-ui, -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, "SF Mono", "Menlo", "Consolas", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; }
+    body {
+      background: var(--bg-deep);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 18px;
+      line-height: 1.55;
+      overflow: hidden;
+    }
+
+    /* Stage */
+    .stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+    .track {
+      display: flex;
+      height: 100%;
+      transition: transform 360ms cubic-bezier(0.4, 0, 0.2, 1);
+      will-change: transform;
+    }
+    .slide {
+      flex: 0 0 100vw;
+      height: 100vh;
+      padding: 8vh 12vw 12vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: var(--bg);
+    }
+
+    /* Photo-hero slides */
+    .slide.photo-hero {
+      position: relative;
+      padding: 0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      overflow: hidden;
+    }
+    .slide.photo-hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top,
+        rgba(8, 16, 26, 0.97) 0%,
+        rgba(8, 16, 26, 0.85) 24%,
+        rgba(8, 16, 26, 0.52) 54%,
+        rgba(8, 16, 26, 0.14) 82%,
+        rgba(8, 16, 26, 0) 100%);
+      pointer-events: none;
+    }
+    .slide.photo-hero .overlay {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      padding: 8vh 12vw 14vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+    .slide.title.photo-hero::before {
+      background: radial-gradient(ellipse at center,
+        rgba(8, 16, 26, 0.78) 0%,
+        rgba(8, 16, 26, 0.55) 55%,
+        rgba(8, 16, 26, 0.82) 100%);
+    }
+    .slide.title.photo-hero .overlay {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    /* Typography */
+    h1, h2 { font-family: var(--serif); font-weight: 400; margin: 0; color: var(--ink); }
+    h1 {
+      font-size: clamp(2.8rem, 5.5vw, 4.6rem);
+      line-height: 1.05;
+      letter-spacing: -0.015em;
+    }
+    h2 {
+      font-size: clamp(2rem, 3.6vw, 3rem);
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+    }
+    h1 .accent, h2 .accent { color: var(--accent); }
+    .subtitle {
+      font-family: var(--serif);
+      font-size: clamp(1.15rem, 1.8vw, 1.55rem);
+      color: var(--ink-soft);
+      font-style: italic;
+      margin-top: 1.1rem;
+    }
+    .body {
+      font-size: clamp(1.05rem, 1.3vw, 1.22rem);
+      margin-top: 1.6rem;
+      max-width: 56rem;
+      color: var(--ink-soft);
+    }
+    .body p { margin: 0.85em 0; }
+    .body p:first-child { margin-top: 0; }
+    .body strong { font-weight: 600; color: var(--accent); }
+    .body em { font-style: italic; color: var(--ink); }
+    code {
+      font-family: var(--mono);
+      font-size: 0.86em;
+      color: var(--accent);
+      background: rgba(95, 180, 220, 0.1);
+      padding: 0.05em 0.35em;
+      border-radius: 3px;
+    }
+
+    /* Title slide */
+    .slide.title h1 {
+      font-size: clamp(4.5rem, 10vw, 8rem);
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+    .slide.title .live-url-title {
+      margin-top: 3vh;
+      font-family: var(--mono);
+      font-size: 1rem;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+    .slide.title .footer-tag {
+      margin-top: 4vh;
+      color: var(--quiet);
+      font-size: 0.85rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+    }
+
+    /* Diagram slides: solid dark slate, diagram in a light card */
+    .diagram-card {
+      background: var(--diagram-card);
+      border-radius: 10px;
+      padding: 1.6rem 1.8rem;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42);
+      max-width: 86rem;
+      margin: 1.4rem 0 0;
+    }
+    .diagram-card .arch-img {
+      display: block;
+      width: 100%;
+      max-height: 40vh;
+      object-fit: contain;
+    }
+    .diagram-card.compact .arch-img { max-height: 32vh; }
+
+    /* Mock report card (slide 4) */
+    .report-mock {
+      background: var(--diagram-card);
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem 1rem;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42);
+      max-width: 82rem;
+      margin-top: 1.6rem;
+    }
+    .report-mock .render {
+      display: block;
+      width: 100%;
+      max-height: 36vh;
+      object-fit: contain;
+      border-radius: 4px;
+    }
+    .verdict-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 1.5rem;
+      margin-top: 0.9rem;
+      padding: 0.3rem 0.2rem 0;
+      color: var(--diagram-ink);
+    }
+    .verdict-bar .badge {
+      display: inline-block;
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      padding: 0.3rem 0.7rem;
+      border-radius: 3px;
+      background: var(--pass-bg);
+      color: var(--pass-fg);
+      border: 1px solid var(--pass-border);
+    }
+    .verdict-bar .species {
+      font-family: var(--serif);
+      font-size: clamp(1.05rem, 1.3vw, 1.2rem);
+      color: var(--diagram-ink);
+    }
+    .verdict-bar .driver-cites {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem 1.4rem;
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      font-size: clamp(0.85rem, 1.0vw, 0.95rem);
+    }
+    .verdict-bar .driver-cites li { margin: 0; }
+    .verdict-bar .driver-cites strong { font-weight: 600; color: var(--diagram-ink); }
+    .verdict-bar .driver-cites .cite {
+      font-style: italic;
+      color: var(--diagram-accent);
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      margin-left: 0.3rem;
+    }
+
+    /* AI-seam diagram (slide 5): three boxes, LLM / engine / LLM */
+    .ai-seam {
+      display: grid;
+      grid-template-columns: 1fr 32px 1.1fr 32px 1fr;
+      align-items: stretch;
+      gap: 1rem;
+      margin: 2.4rem 0 0.4rem;
+      max-width: 84rem;
+      width: 100%;
+    }
+    .ai-seam .node {
+      padding: 1.6rem 1.5rem 1.6rem;
+      border-radius: 10px;
+      border: 1.5px solid rgba(95, 180, 220, 0.32);
+      background: rgba(95, 180, 220, 0.06);
+      display: flex;
+      flex-direction: column;
+    }
+    .ai-seam .node.engine {
+      border-color: var(--accent);
+      border-width: 2.5px;
+      background: rgba(95, 180, 220, 0.16);
+    }
+    .ai-seam .role {
+      font-family: var(--serif);
+      font-size: clamp(1.5rem, 2.1vw, 1.9rem);
+      color: var(--ink);
+      margin: 0 0 0.25rem;
+      line-height: 1.05;
+    }
+    .ai-seam .meta {
+      font-size: 0.74rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      margin: 0 0 1.1rem;
+    }
+    .ai-seam .desc {
+      font-size: clamp(0.95rem, 1.1vw, 1.1rem);
+      line-height: 1.55;
+      color: var(--ink-soft);
+      margin: 0;
+    }
+    .ai-seam .arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      color: var(--accent);
+      font-weight: 300;
+    }
+
+    /* KPI strip with optional citation sublabel */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0 2.4rem;
+      margin: 2.4rem 0 0;
+      max-width: 64rem;
+    }
+    .kpi-strip .kpi {
+      padding: 0.7rem 0 0;
+      border-top: 2px solid var(--accent);
+    }
+    .kpi-strip .num {
+      font-family: var(--serif);
+      font-size: clamp(2.4rem, 3.8vw, 3.2rem);
+      font-weight: 400;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+      line-height: 1;
+    }
+    .kpi-strip .label {
+      font-size: 0.78rem;
+      color: var(--quiet);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-top: 0.4rem;
+    }
+    .kpi-strip .cites {
+      margin-top: 0.7rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      font-size: 0.74rem;
+      color: var(--quiet);
+      letter-spacing: 0.04em;
+      font-family: var(--mono);
+    }
+
+    /* Cost callout */
+    .cost-callout {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 0.55rem 1.4rem;
+      margin-top: 1.6rem;
+      max-width: 38rem;
+      font-size: 1rem;
+    }
+    .cost-callout dt { font-weight: 600; color: var(--accent); }
+    .cost-callout dd { margin: 0; color: var(--ink-soft); }
+
+    /* Live-URL callout */
+    .live-url {
+      display: inline-flex;
+      flex-direction: column;
+      margin-top: 1.8rem;
+      padding: 0.55rem 1rem;
+      border-left: 2px solid var(--accent);
+    }
+    .live-url .label {
+      font-size: 0.74rem;
+      color: var(--quiet);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+    .live-url .url {
+      font-family: var(--mono);
+      font-size: 1.05rem;
+      color: var(--accent);
+      margin-top: 0.2rem;
+    }
+
+    /* Gratitude slide */
+    .slide.gratitude .body p {
+      font-family: var(--serif);
+      font-size: clamp(1.2rem, 1.7vw, 1.5rem);
+      line-height: 1.55;
+      font-style: italic;
+      color: var(--ink);
+      max-width: 58rem;
+      margin: 0.7em 0;
+    }
+    .slide.gratitude .closer {
+      margin-top: 2rem;
+      font-family: var(--serif);
+      font-size: 1.15rem;
+      color: var(--ink-soft);
+      font-style: italic;
+    }
+
+    /* Sources slide */
+    .slide.sources { justify-content: flex-start; padding-top: 10vh; }
+    .slide.sources h2 { font-size: clamp(2rem, 3vw, 2.5rem); margin-bottom: 0.4rem; }
+    .sources-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.4rem 4rem;
+      margin-top: 2.6rem;
+      max-width: 68rem;
+    }
+    .sources-grid .src-title {
+      font-family: var(--serif);
+      font-size: 1.1rem;
+      color: var(--accent);
+      margin: 0 0 0.7rem;
+      padding-top: 0.55rem;
+      border-top: 1.5px solid var(--accent);
+    }
+    .sources-grid .src-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: var(--ink-soft);
+    }
+    .sources-grid .src-list li { margin: 0.22rem 0; }
+    .sources-grid .src-list .tag {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+      margin-right: 0.5rem;
+    }
+    .sources-grid .src-built {
+      font-family: var(--serif);
+      font-size: 1.05rem;
+      color: var(--ink-soft);
+      margin: 0;
+      font-style: italic;
+      line-height: 1.65;
+    }
+
+    /* Blooper slides: full-bleed image, no overlay, no text */
+    .slide.bloopers {
+      padding: 0;
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-color: var(--bg-deep);
+    }
+
+    /* Salmon progress indicator: SVG fish that swims left-to-right
+       across the bottom of the viewport as slides advance. */
+    .salmon-progress {
+      position: fixed;
+      bottom: 3.2vh;
+      left: 0;
+      width: clamp(56px, 5.2vw, 96px);
+      height: auto;
+      pointer-events: none;
+      z-index: 12;
+      transform: translateX(2vw);
+      transition: transform 540ms cubic-bezier(0.32, 0.08, 0.24, 1);
+      filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.55));
+    }
+    .salmon-progress svg { display: block; width: 100%; height: auto; transform: scaleX(-1); }
+
+    /* Speaker notes (toggle with N) */
+    .speaker-notes {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      max-height: 38vh;
+      overflow-y: auto;
+      background: rgba(8, 16, 26, 0.97);
+      color: var(--ink-soft);
+      padding: 1.4rem 12vw;
+      font-family: var(--sans);
+      font-size: 0.95rem;
+      line-height: 1.5;
+      transform: translateY(100%);
+      transition: transform 240ms ease;
+      z-index: 20;
+      border-top: 1px solid var(--rule);
+    }
+    .speaker-notes.visible { transform: translateY(0); }
+    .speaker-notes h3 {
+      font-family: var(--serif);
+      margin: 0 0 0.5rem 0;
+      font-size: 1.05rem;
+      color: var(--accent);
+    }
+    .speaker-notes .timing {
+      font-size: 0.78rem;
+      color: var(--quiet);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    /* Print */
+    @media print {
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .speaker-notes, .salmon-progress { display: none !important; }
+      .stage, .track { width: 100%; height: auto; }
+      .track { display: block; transform: none !important; }
+      .slide { page-break-after: always; height: 100vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <div class="track" id="track">
+
+      <!-- Slide 1: Title (Columbia Gorge hero) -->
+      <section class="slide title photo-hero" style="background-image: url('hero-title.jpg');">
+        <div class="overlay">
+          <h1>FishFlow</h1>
+          <p class="subtitle">Helping clean energy work with nature, not against it.</p>
+          <div class="live-url-title">d1t9ryq7u2upo0.cloudfront.net</div>
+          <div class="footer-tag">AWS Hackathon · 10 min</div>
+        </div>
+      </section>
+
+      <!-- Slide 2: The problem (Grand Coulee Dam) -->
+      <section class="slide photo-hero" style="background-image: url('hero-dam.jpg');">
+        <div class="overlay">
+          <h2>Clean energy is rising. <span class="accent">Salmon populations are falling.</span></h2>
+          <div class="body">
+            <p>Electricity demand keeps climbing and clean generation has to keep up. Hydropower already provides about 16% of the world's electricity, and around 70% of it in the Pacific Northwest.</p>
+            <p>But dams block migrating salmon from their spawning grounds, and <strong>seventeen Pacific salmon populations</strong> are now listed under the US Endangered Species Act.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 3: Status quo (Bonneville fish ladder) -->
+      <section class="slide photo-hero" style="background-image: url('hero-fish-ladder.jpg');">
+        <div class="overlay">
+          <h2>Each fish ladder <span class="accent">takes months to design.</span></h2>
+          <div class="body">
+            <p>In a fish ladder, water flows down through a sequence of stepped pools and fish swim up against it. Every design has to reconcile <strong>biology</strong>, <strong>hydraulics</strong>, and <strong>engineering</strong> constraints at the same time.</p>
+            <p>Engineers run CFD simulations against species-specific thresholds for every alternative, and each iteration takes weeks, so only a handful of alternatives ever get explored per project.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 4: FishFlow / report card -->
+      <section class="slide">
+        <h2>Upload a fishway design. <span class="accent">Get a verdict in minutes.</span></h2>
+
+        <div class="report-mock">
+          <img class="render" src="sample-render-chinook.png"
+               alt="CFD velocity streamlines through a vertical-slot fishway. Sample FishFlow output for an adult Chinook passage assessment.">
+          <div class="verdict-bar">
+            <span class="badge">PASS</span>
+            <span class="species">Adult Chinook · spawning migration</span>
+            <ul class="driver-cites">
+              <li><strong>Slot velocity</strong> 1.4 m/s · limit 2.4<span class="cite">NMFS-2023</span></li>
+              <li><strong>Turbulence TKE</strong> 0.14 m²/s² · limit 0.20<span class="cite">USFWS-2024</span></li>
+              <li><strong>Pool depth</strong> 1.6 m · min 1.5<span class="cite">Bell-1991</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="body">FishFlow takes a 3D mesh and a handful of flow and species parameters, runs the same CFD pipeline an engineer would, evaluates the result against species-specific biology, and writes the report in minutes. Every threshold in that report cites peer-reviewed biology.</p>
+      </section>
+
+      <!-- Slide 5: Two AI agents / one deterministic core -->
+      <section class="slide">
+        <h2>Two AI agents <span class="accent">wrap one deterministic core.</span></h2>
+
+        <div class="ai-seam">
+          <div class="node">
+            <div class="role">Translate</div>
+            <div class="meta">LLM agent</div>
+            <p class="desc">Builds the OpenFOAM CFD case from inputs.</p>
+          </div>
+          <div class="arrow">→</div>
+          <div class="node engine">
+            <div class="role">Verdict engine</div>
+            <div class="meta">Deterministic</div>
+            <p class="desc">PASS / MARGINAL / FAIL from peer-reviewed biology. 420+ pytest cases guard the contract.</p>
+          </div>
+          <div class="arrow">→</div>
+          <div class="node">
+            <div class="role">Assess</div>
+            <div class="meta">LLM agent</div>
+            <p class="desc">Reads CFD output and verdict. Writes the report prose.</p>
+          </div>
+        </div>
+
+        <p class="body">The two AI agents describe the verdict in plain language, but they never decide it. The deterministic core does that, and the same inputs always produce the same verdict.</p>
+      </section>
+
+      <!-- Slide 6: Knowledge base -->
+      <section class="slide">
+        <h2>Every threshold <span class="accent">has a source.</span></h2>
+
+        <div class="body">
+          <p>FishFlow covers 17 species, each with one or two life stages, and every threshold value comes from peer-reviewed fish-passage biology kept in version control alongside the code.</p>
+          <p>Provisional values are flagged in the data so nothing gets mistaken for a confirmed threshold, and the CFD pipeline itself is validated against published comparison studies.</p>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi">
+            <div class="num">17</div>
+            <div class="label">Species</div>
+          </div>
+          <div class="kpi">
+            <div class="num">420+</div>
+            <div class="label">Tests</div>
+          </div>
+          <div class="kpi">
+            <div class="num">4</div>
+            <div class="label">Source families</div>
+            <div class="cites">
+              <span>NMFS-2023</span>
+              <span>USFWS-2024</span>
+              <span>Matica-2020</span>
+              <span>Bell-1991</span>
+            </div>
+          </div>
+          <div class="kpi">
+            <div class="num">3</div>
+            <div class="label">CFD validations</div>
+            <div class="cites">
+              <span>Wu-1999</span>
+              <span>Liu-2006</span>
+              <span>Marriner-2016</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 7: AWS architecture -->
+      <section class="slide">
+        <h2>Scale-to-zero is <span class="accent">the sustainability story.</span></h2>
+
+        <div class="diagram-card compact">
+          <img class="arch-img" src="architecture-cloud.png"
+               alt="FishFlow cloud architecture on AWS: Browser, CloudFront, API Lambda, S3, Router Lambda, transient Fargate, S3, Browser. ElectricityMap callout reads live grid carbon intensity.">
+        </div>
+
+        <div class="body">
+          <p>FishFlow is <strong>serverless end-to-end on AWS</strong>. CloudFront serves the frontend from S3, an API Lambda receives the user's upload, and a Router Lambda dispatches a Fargate task that pulls the OpenFOAM container from ECR and runs the CFD simulation. Results go back to S3 and CloudFront delivers the report.</p>
+          <p>Each Fargate task spins up, runs for about two minutes, and exits, so nothing is left running between requests. The same pattern reuses for any scientific tool that runs on demand and rests in between.</p>
+          <p>Every run also reads <strong>live grid carbon intensity</strong> from ElectricityMap and attaches it to the report, so the verdict comes with the carbon cost of getting it.</p>
+        </div>
+
+        <dl class="cost-callout">
+          <dt>Idle cost</dt><dd>~$0.10 / month (storage + CDN)</dd>
+          <dt>Active cost</dt><dd>~$0.20 per pipeline run</dd>
+          <dt>Compute hours wasted</dt><dd>zero</dd>
+        </dl>
+      </section>
+
+      <!-- Slide 8: Impact (salmon moving upstream) -->
+      <section class="slide photo-hero" style="background-image: url('hero-salmon-upstream.jpg');">
+        <div class="overlay">
+          <h2>Months → minutes <span class="accent">per iteration.</span></h2>
+          <div class="body">
+            <p>Engineers can run species-specific assessments on prospective designs, or test how existing structures perform under different conditions, and regulators get audit-trailed, source-cited reports.</p>
+            <p>The salmon get a better passage, and the rivers keep running.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 9: Gratitude (Columbia River hero) -->
+      <section class="slide gratitude photo-hero" style="background-image: url('hero-river.jpg');">
+        <div class="overlay">
+          <h2>Grateful for nature.</h2>
+          <div class="body">
+            <p>Salmon have always known the way home. FishFlow exists so they still can.</p>
+          </div>
+          <p class="closer">Thank you.</p>
+        </div>
+      </section>
+
+      <!-- Slide 11 & 12: Bloopers (full-bleed photos, no overlay) -->
+      <!-- Slide 10: Sources -->
+      <section class="slide sources">
+        <h2>Sources.</h2>
+
+        <div class="sources-grid">
+          <div>
+            <p class="src-title">Biology &amp; passage criteria</p>
+            <ul class="src-list">
+              <li><span class="tag">NMFS-2023</span>Anadromous Salmonid Passage Facility Design</li>
+              <li><span class="tag">USFWS-2024</span>Fish Passage Design Guidelines</li>
+              <li><span class="tag">Matica-2020</span>Multi-species fish passage criteria</li>
+              <li><span class="tag">Bell-1991</span>Fisheries Handbook of Engineering Requirements</li>
+            </ul>
+
+            <p class="src-title" style="margin-top: 1.6rem;">CFD validation</p>
+            <ul class="src-list">
+              <li><span class="tag">Wu-1999</span>Vertical-slot fishway hydraulics</li>
+              <li><span class="tag">Liu-2006</span>Fishway CFD validation</li>
+              <li><span class="tag">Marriner-2016</span>Hydraulic performance studies</li>
+            </ul>
+          </div>
+
+          <div>
+            <p class="src-title">Imagery</p>
+            <p class="src-built">Columbia River Gorge, Grand Coulee Dam, Bonneville Fish Ladder, Chinook salmon migration. Wikimedia Commons (CC-BY-SA and public domain, USACE / USFWS).</p>
+
+            <p class="src-title" style="margin-top: 1.6rem;">Built on</p>
+            <p class="src-built">OpenFOAM · Claude Sonnet 4.5 · AWS (CloudFront, Lambda, S3, Fargate, ECR, Secrets Manager) · ElectricityMap</p>
+
+            <p class="src-title" style="margin-top: 1.6rem;">Live</p>
+            <p class="src-built" style="font-family: var(--mono); font-size: 0.95rem; font-style: normal;">d1t9ryq7u2upo0.cloudfront.net</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 11: Bloopers 1 -->
+      <section class="slide bloopers" style="background-image: url('IMG_0883.jpg');"></section>
+
+      <!-- Slide 12: Bloopers 2 -->
+      <section class="slide bloopers" style="background-image: url('IMG_0886.jpg');"></section>
+
+    </div>
+  </div>
+
+  <!-- Salmon progress indicator: swims left to right as slides advance -->
+  <div class="salmon-progress" id="salmon">
+    <svg viewBox="0 0 240 90" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <g fill="#5FB4DC">
+        <!-- body -->
+        <path d="M 12 45 C 28 22, 100 18, 158 24 C 188 28, 208 38, 220 46 L 238 28 L 226 46 L 238 64 L 220 46 C 208 54, 188 64, 158 68 C 100 74, 28 70, 12 45 Z"/>
+        <!-- dorsal fin -->
+        <path d="M 100 22 Q 122 6, 148 16 L 148 26 Q 122 22, 100 25 Z"/>
+        <!-- pectoral fin -->
+        <path d="M 66 58 Q 92 80, 108 66 L 92 56 Q 76 56, 66 58 Z"/>
+        <!-- adipose fin -->
+        <path d="M 172 30 Q 180 22, 192 26 L 188 32 Q 178 32, 172 30 Z"/>
+      </g>
+      <!-- eye -->
+      <circle cx="40" cy="40" r="3" fill="#FFFFFF"/>
+      <circle cx="40" cy="40" r="1.5" fill="#0F1B2A"/>
+    </svg>
+  </div>
+
+  <!-- Speaker notes (toggle with N key) -->
+  <aside class="speaker-notes" id="notes"></aside>
+
+  <script>
+    // Speaker notes. Target ~9 min total; ~60 s of buffer in the 10-min slot.
+    const NOTES = [
+      { time: "~15 s",
+        text: "Open warm. The Columbia Gorge on the screen sets the place. Say it: 'I want to show you a tool that helps clean energy work with nature, not against it.' Pause. Read the URL once so judges know there's a live demo." },
+      { time: "~70 s",
+        text: "Tension. Both things are true: we need more clean energy AND dams cost fish their spawning grounds. The image is Grand Coulee, Pacific NW hydro at scale. Sit on SEVENTEEN listed populations. Say it slow." },
+      { time: "~55 s",
+        text: "The engineering reality. Three constraints in tension. Each fishway is hand-tuned through weeks of CFD setup, biology review, and regulator narrative. Iteration is the bottleneck. The image is the Bonneville fish ladder; 300 years of engineering literally in the frame." },
+      { time: "~65 s",
+        text: "What FishFlow does. The report card on the slide IS the output: CFD streamlines up top, PASS verdict plus species plus three cited driver lines. Point at the citations: NMFS, USFWS, Bell. Federal standards regulators write the rules from. End by pointing at the URL: 'it's running right now.'" },
+      { time: "~85 s",
+        text: "The AI seam. Two agentic LLMs flank a deterministic core. Translate verifies via value_check before the mesh step; assess narrates the verdict but cannot override it. 420+ pytest cases guard the contract. Emphasize: the LLM is load-bearing but contained. It writes the prose. It never decides the outcome." },
+      { time: "~60 s",
+        text: "Every threshold has a source. 17 species, every threshold cited, version-controlled. KPIs are the punctuation: 17, 420+, 4, 3. Citations live under the relevant numbers. The accuracy story is honest, not hand-waved." },
+      { time: "~70 s",
+        text: "AWS side. Walk through the architecture. Pause on Fargate (the dashed terracotta box); that's the only thing running while a verdict is being computed. Before and after, it doesn't exist. Cost callout closes it: idle ten cents, active twenty cents per run, zero compute hours wasted. Grid-carbon callout closes the loop: the tool helping clean energy doesn't itself add to the carbon problem." },
+      { time: "~55 s",
+        text: "Bring it home. Months to minutes. One design to thousands. The salmon photo is what this is all for. Three beneficiaries: engineers, regulators, salmon. End on the URL: 'try it now.'" },
+      { time: "~40 s",
+        text: "Gratitude. Read slowly. Let the river hold the silence. After 'thank you,' beat of silence before Q&A. Don't rush off this slide." },
+      { time: "off-clock",
+        text: "Reference slide. Don't read aloud unless a judge asks. Available for any verifier who wants to check citations, imagery licensing, or the AWS service list." },
+      { time: "bloopers",
+        text: "Optional. Show if the room has good energy and time on the clock." },
+      { time: "bloopers",
+        text: "Optional. End on the laugh." },
+    ];
+
+    const slides = document.querySelectorAll('.slide');
+    const track = document.getElementById('track');
+    const notes = document.getElementById('notes');
+    const salmon = document.getElementById('salmon');
+
+    let i = 0;
+    function render() {
+      track.style.transform = `translateX(-${i * 100}vw)`;
+
+      // Salmon swims left to right across the viewport bottom as slides advance.
+      const N = slides.length;
+      const progress = N > 1 ? i / (N - 1) : 0;
+      // From 2vw at slide 1 to 92vw at the final slide.
+      const positionVw = 2 + 90 * progress;
+      salmon.style.transform = `translateX(${positionVw}vw)`;
+
+      const n = NOTES[i];
+      notes.innerHTML = n
+        ? `<span class="timing">Slide ${i + 1} · ${n.time}</span><h3>Speaker note</h3><p>${n.text}</p>`
+        : '';
+      if (history.replaceState) history.replaceState(null, '', `#${i + 1}`);
+    }
+    function next() { if (i < slides.length - 1) { i++; render(); } }
+    function prev() { if (i > 0) { i--; render(); } }
+    function go(n)  { i = Math.max(0, Math.min(slides.length - 1, n)); render(); }
+
+    const hashN = parseInt(location.hash.replace('#', ''), 10);
+    if (!isNaN(hashN)) go(hashN - 1); else render();
+
+    document.addEventListener('keydown', (e) => {
+      switch (e.key) {
+        case 'ArrowRight': case 'PageDown': case ' ':
+          e.preventDefault(); next(); break;
+        case 'ArrowLeft': case 'PageUp': case 'Backspace':
+          e.preventDefault(); prev(); break;
+        case 'Home': go(0); break;
+        case 'End': go(slides.length - 1); break;
+        case 'n': case 'N':
+          notes.classList.toggle('visible'); break;
+        case 'f': case 'F':
+          if (document.fullscreenElement) document.exitFullscreen();
+          else document.documentElement.requestFullscreen();
+          break;
+        case 'Escape':
+          notes.classList.remove('visible'); break;
+      }
+    });
+
+    document.getElementById('stage').addEventListener('click', (e) => {
+      if (notes.classList.contains('visible')) return;
+      const x = e.clientX / window.innerWidth;
+      if (x > 0.5) next(); else prev();
+    });
+  </script>
+</body>
+</html>

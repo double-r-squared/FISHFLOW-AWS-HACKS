@@ -25,6 +25,10 @@ def get_provider(name: str, **kwargs) -> LLMProvider:
         - 'claude' / 'anthropic' — direct Anthropic API (needs ANTHROPIC_API_KEY)
         - 'openrouter' — OpenRouter unified API (needs OPENROUTER_API_KEY).
             Model name uses vendor/model format, e.g. 'anthropic/claude-sonnet-4.5'.
+        - 'bedrock' — AWS Bedrock in `AWS_REGION` (IAM-based auth; no API key).
+            Model ID uses Bedrock dotted-versioned form, e.g.
+            'anthropic.claude-sonnet-4-5-20250929-v1:0'. Closes the carbon
+            story end-to-end (CFD + LLM both attribute to one region).
 
     Future: 'openai', 'gemini', 'fine_tuned_hydraulics', generic 'openai_compatible'
     for self-hosted vLLM / ollama / LM Studio.
@@ -36,8 +40,11 @@ def get_provider(name: str, **kwargs) -> LLMProvider:
     if name == "openrouter":
         from fishflow.llm.openrouter import OpenRouterProvider
         return OpenRouterProvider(**kwargs)
+    if name == "bedrock":
+        from fishflow.llm.bedrock import BedrockProvider
+        return BedrockProvider(**kwargs)
     raise ValueError(
-        f"Unknown LLM provider: {name!r}. Supported: claude, anthropic, openrouter."
+        f"Unknown LLM provider: {name!r}. Supported: claude, anthropic, openrouter, bedrock."
     )
 
 

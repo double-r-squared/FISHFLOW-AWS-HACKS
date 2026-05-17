@@ -108,11 +108,15 @@ paths:
         '404':
           description: Unknown request_id.
         '409':
-          description: Pipeline still running — poll again.
+          description: |
+            Pipeline still running — poll again. Body extends the
+            base Error shape with two nullable enrichment blocks the
+            frontend uses to render real per-step progress + a routing
+            line on the loading screen (subtask 14).
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/RunningResponse'
         '500':
           description: Pipeline failure.
           content:
@@ -258,6 +262,15 @@ components:
           type: string
           example: us-west-2
           description: AWS region the Fargate task ran in. Always us-west-2 in v1.
+        zone:
+          type: string
+          nullable: true
+          example: US-NW-BPAT
+          description: |
+            ElectricityMap zone identifier. Mirrors `RunningResponse.carbon.zone`
+            from the 409 path so the FE carbon card reads `result.zone`
+            directly instead of inferring from `region`. Nullable for
+            pre-subtask-18 runs that may not have it.
         carbon_intensity_g_co2_per_kwh:
           type: number
           format: double
@@ -324,3 +337,145 @@ components:
         details:
           type: object
           additionalProperties: true
+
+    # Subtask 14: 409 body for `/requests/{id}/result` polls. Extends
+    # the Error shape with two nullable blocks the frontend uses to
+    # render real per-step progress + a routing/carbon line on the
+    # loading screen. Both blocks are nullable — early polls (before
+    # the Router has written _meta.json or before the Fargate pipeline
+    # has written _status.json) get null and the FE renders an
+    # "initializing" state.
+    RunningResponse:
+      type: object
+      required: [error_code, message]
+      properties:
+        error_code:
+          type: string
+          enum: [PIPELINE_RUNNING]
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        progress:
+          oneOf:
+            - {$ref: '#/components/schemas/ProgressBlock'}
+            - type: 'null'
+          description: |
+            null until the Fargate pipeline has written `_status.json`
+            (first step boundary). After that, populated each step
+            boundary by the entrypoint.
+        carbon:
+          oneOf:
+            - {$ref: '#/components/schemas/CarbonBlock'}
+            - type: 'null'
+          description: |
+            null until the Router has written `_meta.json` (~3s after
+            the sketch.stl upload). After that, populated from the
+            Router-written carbon snapshot.
+
+    ProgressBlock:
+      type: object
+      required: [step_index, step_count, steps]
+      properties:
+        current_step:
+          type: string
+          nullable: true
+          description: |
+            Name of the step currently `running`. Null in two states:
+            (1) initial pre-step write (all steps pending), and
+            (2) final post-pipeline write (all steps complete).
+          enum: [translate, mesh, solve, render, assess, report, null]
+        step_index:
+          type: integer
+          minimum: 0
+          description: Index of `current_step` in `steps` (0-based). Equals `step_count` on the final post-pipeline write.
+        step_count:
+          type: integer
+          minimum: 1
+          description: Total number of steps (always 6 for the v1 MVP).
+        steps:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items:
+            type: object
+            required: [name, status]
+            properties:
+              name:
+                type: string
+                enum: [translate, mesh, solve, render, assess, report]
+              status:
+                type: string
+                enum: [pending, running, complete, failed]
+              started_at:
+                type: string
+                format: date-time
+                nullable: true
+                description: ISO-8601 UTC when the step transitioned to `running`. Null while `pending`.
+              completed_at:
+                type: string
+                format: date-time
+                nullable: true
+                description: ISO-8601 UTC when the step transitioned to `complete` or `failed`. Null while `pending` or `running`.
+              duration_s:
+                type: number
+                format: double
+                nullable: true
+                description: Wall-clock seconds from `started_at` to `completed_at`. Null while `pending` or `running`.
+
+    # Subtask 14 carbon-card field shape. Today the Router writes a
+    # subset (region, zone, carbon_intensity_gco2_per_kwh) and the
+    # rest are null. Subtask 16's real ElectricityMap HTTP client
+    # populates the rest in-place; no schema change needed at that
+    # point — same field names already declared here.
+    CarbonBlock:
+      type: object
+      required: [region, zone]
+      properties:
+        region:
+          type: string
+          example: us-west-2
+          description: AWS region the Fargate task ran in.
+        zone:
+          type: string
+          example: US-NW-BPAT
+          description: ElectricityMap zone code for `region`.
+        carbon_intensity_gco2_per_kwh:
+          type: number
+          format: double
+          nullable: true
+          description: Grid carbon intensity (gCO2eq/kWh) at submit time.
+        carbon_data_stale:
+          type: boolean
+          description: |
+            True if the carbon intensity is a hardcoded fallback (no
+            live ElectricityMap data). False once subtask 16's live
+            client lands and the data is fresh per the API's
+            update cadence.
+        power_breakdown:
+          type: object
+          nullable: true
+          additionalProperties: {type: number}
+          description: |
+            Per-source power-mix percentages from ElectricityMap (e.g.,
+            `{"hydro": 0.62, "wind": 0.15, ...}`). Null until subtask 16.
+        renewable_pct:
+          type: number
+          format: double
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: Pct of generation from renewable sources. Null until subtask 16.
+        fossil_free_pct:
+          type: number
+          format: double
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: Pct of generation from fossil-free sources (renewables + nuclear). Null until subtask 16.
+        carbon_data_datetime:
+          type: string
+          format: date-time
+          nullable: true
+          description: ISO-8601 UTC timestamp the ElectricityMap reading is dated to. Null until subtask 16.

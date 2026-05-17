@@ -234,3 +234,92 @@ def test_build_run_meta_shape() -> None:
     assert meta["llm_costs_usd"] == {"translate": 0.02, "assess": 0.05}
     assert meta["llm_cost_total_usd"] == pytest.approx(0.07)
     assert meta["verdict_summary"]["verdict"] == "FISH_FRIENDLY"
+
+
+# -- subtask 14: per-step bash invocation + _status.json emission ---------
+
+def test_step_names_match_smoke_test_order() -> None:
+    """STEP_NAMES is the single source of truth for the 6 top-level steps.
+    Order matches dev/scripts/smoke_test.sh's STEPS=(translate mesh solve
+    render assess report)."""
+    assert pipeline_run.STEP_NAMES == (
+        "translate", "mesh", "solve", "render", "assess", "report",
+    )
+
+
+def test_initial_steps_state_six_pending() -> None:
+    steps = pipeline_run.initial_steps_state()
+    assert len(steps) == 6
+    for s in steps:
+        assert s["status"] == "pending"
+        assert s["started_at"] is None
+        assert s["completed_at"] is None
+        assert s["duration_s"] is None
+    assert [s["name"] for s in steps] == list(pipeline_run.STEP_NAMES)
+
+
+def test_run_pipeline_with_status_emits_per_step(monkeypatch, tmp_path) -> None:
+    """run_pipeline_with_status writes _status.json at every boundary:
+       1 initial + (6 × 2 per-step pre/post) + 1 final = 14 total."""
+    write_calls: list[dict] = []
+
+    def fake_write_status(layout, request_id, **kwargs):
+        write_calls.append({
+            "current_step": kwargs.get("current_step"),
+            "step_index": kwargs.get("step_index"),
+        })
+        return True
+
+    def fake_run_step(*, step, is_first, input_json, mesh_dir, openrouter_key):
+        return 0  # all succeed
+
+    from deploy.handlers.common import s3_io as s3_io_mod
+    monkeypatch.setattr(s3_io_mod, "write_status", fake_write_status)
+    monkeypatch.setattr(pipeline_run, "run_smoke_test_step", fake_run_step)
+
+    layout = s3_io_mod.S3Layout(input_bucket="in", output_bucket="out")
+    rc = pipeline_run.run_pipeline_with_status(
+        layout=layout, request_id="t1",
+        input_json=tmp_path / "input.json",
+        mesh_dir=tmp_path / "byom",
+        openrouter_key="sk-test",
+    )
+    assert rc == 0
+    assert len(write_calls) == 14
+    # First: pre-pipeline (current_step=None, step_index=0)
+    assert write_calls[0] == {"current_step": None, "step_index": 0}
+    # 6 per-step (pre, post) pairs
+    for i, name in enumerate(pipeline_run.STEP_NAMES):
+        assert write_calls[1 + i * 2] == {"current_step": name, "step_index": i}
+        assert write_calls[2 + i * 2] == {"current_step": name, "step_index": i}
+    # Final: post-pipeline (current_step=None, step_index=6)
+    assert write_calls[-1] == {"current_step": None, "step_index": 6}
+
+
+def test_run_pipeline_with_status_short_circuits_on_failure(monkeypatch, tmp_path) -> None:
+    """When a step fails: that step is marked `failed`, subsequent steps
+    stay `pending`, run_pipeline_with_status returns the failing rc."""
+    final_steps_state: list[list[str]] = []
+
+    def fake_write_status(layout, request_id, **kwargs):
+        final_steps_state.append([s["status"] for s in kwargs.get("steps") or []])
+        return True
+
+    def fake_run_step(*, step, is_first, input_json, mesh_dir, openrouter_key):
+        return 99 if step == "solve" else 0  # solve is step index 2
+
+    from deploy.handlers.common import s3_io as s3_io_mod
+    monkeypatch.setattr(s3_io_mod, "write_status", fake_write_status)
+    monkeypatch.setattr(pipeline_run, "run_smoke_test_step", fake_run_step)
+
+    layout = s3_io_mod.S3Layout(input_bucket="in", output_bucket="out")
+    rc = pipeline_run.run_pipeline_with_status(
+        layout=layout, request_id="t-fail",
+        input_json=tmp_path / "input.json",
+        mesh_dir=tmp_path / "byom",
+        openrouter_key="sk-test",
+    )
+    assert rc == 99
+    assert final_steps_state[-1] == [
+        "complete", "complete", "failed", "pending", "pending", "pending",
+    ]

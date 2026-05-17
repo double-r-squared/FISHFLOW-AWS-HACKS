@@ -46,6 +46,12 @@ class S3Layout:
     def failed_marker_key(self, request_id: str) -> str:
         return f"outputs/{request_id}/_failed"
 
+    def status_key(self, request_id: str) -> str:
+        """Per-step progress sidecar (subtask 14). Overwritten on each
+        step boundary by the Fargate pipeline entrypoint; read by the
+        result endpoint when responding 409 (pipeline still running)."""
+        return f"outputs/{request_id}/_status.json"
+
 
 def layout_from_env() -> S3Layout:
     return S3Layout(
@@ -170,3 +176,74 @@ def upload_failure_marker(
         ContentType="application/json",
     )
     return key
+
+
+def write_status(
+    layout: S3Layout,
+    request_id: str,
+    *,
+    current_step: str | None,
+    step_index: int,
+    step_count: int,
+    steps: list[dict],
+    s3_client: Any = None,
+) -> bool:
+    """Write _status.json sidecar to S3 (subtask 14 health-ping).
+
+    Best-effort: returns True on success, False on write failure. Pipeline
+    correctness trumps progress visibility — callers should NOT raise on
+    a False return; just log and continue.
+
+    `current_step` may be None on the initial "all pending" pre-step
+    write or on the final "all complete" post-pipeline write.
+    """
+    s3 = s3_client or boto3.client(
+        "s3",
+        region_name=os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION"),
+    )
+    payload = {
+        "current_step": current_step,
+        "step_index": step_index,
+        "step_count": step_count,
+        "steps": steps,
+    }
+    try:
+        s3.put_object(
+            Bucket=layout.output_bucket,
+            Key=layout.status_key(request_id),
+            Body=json.dumps(payload, indent=2).encode("utf-8"),
+            ContentType="application/json",
+        )
+        return True
+    except Exception as exc:
+        logger.warning("_status.json write failed for %s: %s", request_id, exc)
+        return False
+
+
+def read_status(
+    layout: S3Layout,
+    request_id: str,
+    *,
+    s3_client: Any = None,
+) -> dict | None:
+    """Read _status.json from S3. Returns None if not yet written or
+    on any read error — caller (the result endpoint) treats both as
+    'no progress block available yet'."""
+    s3 = s3_client or boto3.client(
+        "s3",
+        region_name=os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION"),
+    )
+    try:
+        obj = s3.get_object(
+            Bucket=layout.output_bucket,
+            Key=layout.status_key(request_id),
+        )
+        return json.loads(obj["Body"].read())
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404", "NotFound"):
+            return None
+        logger.warning("_status.json read error for %s: %s", request_id, e)
+        return None
+    except Exception as exc:
+        logger.warning("_status.json parse error for %s: %s", request_id, exc)
+        return None

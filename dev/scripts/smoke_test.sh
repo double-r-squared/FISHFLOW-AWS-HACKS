@@ -143,7 +143,15 @@ require_api_key() {
 provider_args() {
   # Translator: Sonnet. Haiku was originally chosen for structured config emission
   # but produced hallucinations on this task — user requirement is Sonnet.
-  if [[ -n "${OPENROUTER_API_KEY:-}" ]]; then
+  #
+  # Subtask 19: FISHFLOW_DEFAULT_PROVIDER=bedrock (set by the Fargate task
+  # def + run.py's _smoke_env) routes to AWS Bedrock in us-west-2. The
+  # OpenRouter fallback remains for the require_api_key() preflight path
+  # and for local-dev runs without AWS credentials.
+  if [[ "${FISHFLOW_DEFAULT_PROVIDER:-}" == "bedrock" ]]; then
+    local model="${FISHFLOW_DEFAULT_MODEL:-anthropic.claude-sonnet-4-5-20250929-v1:0}"
+    echo "--provider bedrock --model ${model}"
+  elif [[ -n "${OPENROUTER_API_KEY:-}" ]]; then
     echo "--provider openrouter --model anthropic/claude-sonnet-4.5"
   else
     echo "--provider claude --model claude-sonnet-4-5"
@@ -155,7 +163,12 @@ provider_args_biology() {
   # relationships (V=Q/A inversion) and lead-number self-consistency in
   # recommendations even after three rounds of prompt guards. See
   # reports/sad-1777927979-report/_audit_note.md.
-  if [[ -n "${OPENROUTER_API_KEY:-}" ]]; then
+  #
+  # Subtask 19: same FISHFLOW_DEFAULT_PROVIDER=bedrock branch as translate.
+  if [[ "${FISHFLOW_DEFAULT_PROVIDER:-}" == "bedrock" ]]; then
+    local model="${FISHFLOW_DEFAULT_MODEL:-anthropic.claude-sonnet-4-5-20250929-v1:0}"
+    echo "--provider bedrock --model ${model}"
+  elif [[ -n "${OPENROUTER_API_KEY:-}" ]]; then
     echo "--provider openrouter --model anthropic/claude-sonnet-4.5"
   else
     echo "--provider claude --model claude-sonnet-4-5"

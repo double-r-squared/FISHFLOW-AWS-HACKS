@@ -221,3 +221,59 @@ def test_upload_failure_marker_writes_structured_body(
     obj = staged_inputs.get_object(Bucket=OUTPUT_BUCKET, Key=key)
     body = json.loads(obj["Body"].read())
     assert body["error_message"] == "solver diverged"
+
+
+# -- subtask 14: _status.json sidecar -----------------------------------
+
+def _sample_steps() -> list[dict]:
+    return [
+        {"name": "translate", "status": "complete", "started_at": "2026-05-17T06:00:00Z", "completed_at": "2026-05-17T06:00:28Z", "duration_s": 28.0},
+        {"name": "mesh",      "status": "complete", "started_at": "2026-05-17T06:00:28Z", "completed_at": "2026-05-17T06:00:53Z", "duration_s": 25.0},
+        {"name": "solve",     "status": "running",  "started_at": "2026-05-17T06:00:53Z", "completed_at": None, "duration_s": None},
+        {"name": "render",    "status": "pending",  "started_at": None, "completed_at": None, "duration_s": None},
+        {"name": "assess",    "status": "pending",  "started_at": None, "completed_at": None, "duration_s": None},
+        {"name": "report",    "status": "pending",  "started_at": None, "completed_at": None, "duration_s": None},
+    ]
+
+
+def test_status_key_is_outputs_prefix(layout: s3_io.S3Layout) -> None:
+    assert layout.status_key("abc") == "outputs/abc/_status.json"
+
+
+def test_write_status_round_trip(staged_inputs, layout: s3_io.S3Layout) -> None:
+    steps = _sample_steps()
+    ok = s3_io.write_status(
+        layout, "rt-001",
+        current_step="solve", step_index=2, step_count=6, steps=steps,
+        s3_client=staged_inputs,
+    )
+    assert ok is True
+    got = s3_io.read_status(layout, "rt-001", s3_client=staged_inputs)
+    assert got is not None
+    assert got["current_step"] == "solve"
+    assert got["step_index"] == 2
+    assert got["step_count"] == 6
+    assert len(got["steps"]) == 6
+    assert got["steps"][0]["name"] == "translate"
+    assert got["steps"][2]["status"] == "running"
+
+
+def test_read_status_returns_none_when_missing(
+    staged_inputs, layout: s3_io.S3Layout
+) -> None:
+    assert s3_io.read_status(layout, "never-written", s3_client=staged_inputs) is None
+
+
+def test_write_status_returns_false_on_s3_failure() -> None:
+    """write_status is best-effort — must NOT raise on S3 errors; just
+    return False so the pipeline keeps going."""
+    from unittest.mock import MagicMock
+    failing_client = MagicMock()
+    failing_client.put_object.side_effect = RuntimeError("S3 down")
+    ok = s3_io.write_status(
+        s3_io.S3Layout(input_bucket="x", output_bucket="y"),
+        "rid",
+        current_step="solve", step_index=2, step_count=6, steps=_sample_steps(),
+        s3_client=failing_client,
+    )
+    assert ok is False

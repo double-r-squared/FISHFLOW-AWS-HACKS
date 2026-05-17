@@ -52,9 +52,14 @@ dev/reports/*
 
 # Research PDFs — large, copyrighted, travel separately from source
 *.pdf
+# Whitelist the demo verdict PDF; it's our own generated output and ships with the repo
+!dev/docs/sample-verdict.pdf
 
 # Project handoff doc — internal-only, travels separately
 HANDOFF.md
+
+# Claude Code local settings — user-specific, do not commit
+.claude/
 
 # Nutshell — local server state and API key
 .nutshell-api-key

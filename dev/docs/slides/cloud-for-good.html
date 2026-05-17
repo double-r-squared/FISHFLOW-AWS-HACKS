@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>FishFlow — Cloud for Good</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    /* ──────────────────────────────────────────────────────────────────────
+       Palette: calm, river-y. Warm cream background, deep slate text,
+       terracotta accent (salmon belly), muted blue-gray for chrome.
+       ────────────────────────────────────────────────────────────────────── */
+    :root {
+      --bg: #F5F1E8;
+      --ink: #1F2E3D;
+      --accent: #B85C38;
+      --quiet: #7A8A9C;
+      --rule: rgba(31, 46, 61, 0.08);
+      --serif: "Cormorant Garamond", "Iowan Old Style", Georgia, "Times New Roman", serif;
+      --sans: system-ui, -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 18px;
+      line-height: 1.55;
+      overflow: hidden;
+    }
+
+    /* Stage: full-viewport container that holds slides side-by-side and
+       slides horizontally on nav. */
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .track {
+      display: flex;
+      height: 100%;
+      transition: transform 360ms cubic-bezier(0.4, 0, 0.2, 1);
+      will-change: transform;
+    }
+    .slide {
+      flex: 0 0 100vw;
+      height: 100vh;
+      padding: 8vh 12vw 12vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    /* Typography */
+    h1, h2 { font-family: var(--serif); font-weight: 500; margin: 0; }
+    h1 { font-size: clamp(2.8rem, 5.5vw, 4.6rem); line-height: 1.1; letter-spacing: -0.01em; }
+    h2 { font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1.15; letter-spacing: -0.005em; }
+    h2 .accent { color: var(--accent); }
+    .subtitle {
+      font-family: var(--serif);
+      font-size: clamp(1.1rem, 1.6vw, 1.4rem);
+      color: var(--quiet);
+      font-style: italic;
+      margin-top: 1rem;
+    }
+    .body {
+      font-size: clamp(1rem, 1.25vw, 1.18rem);
+      margin-top: 2rem;
+      max-width: 56rem;
+    }
+    .body p { margin: 0.85em 0; }
+    ul.body { padding-left: 1.4em; }
+    ul.body li { margin: 0.55em 0; }
+    .body strong { font-weight: 600; color: var(--accent); }
+    .visual-note {
+      font-family: var(--serif);
+      font-style: italic;
+      color: var(--quiet);
+      font-size: 0.95rem;
+      margin-top: 2.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--rule);
+      max-width: 56rem;
+    }
+
+    /* Title slide is centered both axes; quieter footer */
+    .slide.title {
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .slide.title h1 {
+      font-size: clamp(4rem, 9vw, 7.5rem);
+      letter-spacing: -0.02em;
+    }
+    .slide.title .footer-tag {
+      margin-top: 6vh;
+      color: var(--quiet);
+      font-size: 0.9rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+    .slide.title .visual-note { border-top: none; padding-top: 0; }
+
+    /* Gratitude slide — quieter, more breath */
+    .slide.gratitude {
+      align-items: flex-start;
+      background: linear-gradient(180deg, var(--bg) 0%, #EFEADD 100%);
+    }
+    .slide.gratitude .body p {
+      max-width: 50rem;
+      font-family: var(--serif);
+      font-size: clamp(1.15rem, 1.5vw, 1.45rem);
+      line-height: 1.55;
+      font-style: italic;
+      color: var(--ink);
+    }
+    .slide.gratitude .closer {
+      margin-top: 3.5rem;
+      font-family: var(--serif);
+      font-size: 1.1rem;
+      color: var(--quiet);
+    }
+
+    /* Architecture diagram (slide 5) */
+    .arch {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.8rem 0.4rem;
+      margin: 2rem 0 1rem;
+      font-size: 0.92rem;
+    }
+    .arch .node {
+      border: 1.5px solid var(--ink);
+      border-radius: 6px;
+      padding: 0.6rem 0.9rem;
+      background: rgba(255, 255, 255, 0.4);
+      white-space: nowrap;
+    }
+    .arch .node.transient {
+      border-style: dashed;
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .arch .arrow {
+      color: var(--quiet);
+      font-weight: 600;
+      letter-spacing: 0.1em;
+    }
+    .cost-callout {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 0.6rem 1.4rem;
+      margin-top: 2rem;
+      font-family: var(--sans);
+      max-width: 36rem;
+    }
+    .cost-callout dt {
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .cost-callout dd { margin: 0; }
+
+    /* Architecture diagram image (PNG embed) */
+    .arch-img {
+      display: block;
+      margin: 1.2rem auto 0.8rem;
+      max-width: 100%;
+      max-height: 50vh;
+      border-radius: 4px;
+    }
+    .arch-img.compact { max-height: 38vh; }
+
+    /* AI / knowledge-base callout chips */
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 0.6rem;
+      margin: 1.2rem 0 0.4rem;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      letter-spacing: 0.02em;
+      background: rgba(184, 92, 56, 0.08);
+      color: var(--accent);
+      border: 1px solid rgba(184, 92, 56, 0.25);
+    }
+    .chip.calm {
+      background: rgba(31, 46, 61, 0.04);
+      color: var(--ink);
+      border-color: rgba(31, 46, 61, 0.18);
+    }
+
+    /* Footer chrome: slide counter + nav hint */
+    .chrome {
+      position: fixed;
+      bottom: 1.6vh;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 0 12vw;
+      font-size: 0.78rem;
+      color: var(--quiet);
+      letter-spacing: 0.08em;
+      pointer-events: none;
+    }
+    .chrome .hint { text-transform: uppercase; }
+    .chrome .counter { font-variant-numeric: tabular-nums; }
+
+    /* Speaker notes (toggle with 'n') */
+    .speaker-notes {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      max-height: 38vh;
+      overflow-y: auto;
+      background: rgba(31, 46, 61, 0.96);
+      color: #F5F1E8;
+      padding: 1.5rem 12vw;
+      font-family: var(--sans);
+      font-size: 0.95rem;
+      line-height: 1.5;
+      transform: translateY(100%);
+      transition: transform 240ms ease;
+    }
+    .speaker-notes.visible { transform: translateY(0); }
+    .speaker-notes h3 {
+      font-family: var(--serif);
+      margin: 0 0 0.5rem 0;
+      font-size: 1rem;
+      color: var(--accent);
+    }
+    .speaker-notes .timing {
+      font-size: 0.78rem;
+      color: var(--quiet);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    /* Print: each slide a page */
+    @media print {
+      .chrome, .speaker-notes { display: none !important; }
+      .stage, .track { width: 100%; height: auto; }
+      .track { display: block; transform: none !important; }
+      .slide { page-break-after: always; height: 100vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <div class="track" id="track">
+
+      <!-- ── Slide 1: Title ─────────────────────────────────────────── -->
+      <section class="slide title">
+        <h1>FishFlow</h1>
+        <p class="subtitle">Helping clean energy work with nature, not against it.</p>
+        <div class="footer-tag">Cloud for Good · Gratitude</div>
+      </section>
+
+      <!-- ── Slide 2: The problem ───────────────────────────────────── -->
+      <section class="slide">
+        <h2>Clean energy is rising. <span class="accent">So is what it costs nature.</span></h2>
+        <ul class="body">
+          <li>Electricity demand is climbing — AI, EVs, electrification. We need <strong>more</strong> clean generation, not less.</li>
+          <li>Hydroelectric provides ~16% of global electricity. In the Pacific Northwest, ~70%.</li>
+          <li>The cost: dams block anadromous fish from spawning grounds.</li>
+          <li><strong>17 Pacific salmon populations</strong> are listed under the US Endangered Species Act today.</li>
+        </ul>
+        <p class="visual-note">[ Visual: dam at top of frame, salmon below it — same river, two stories. ]</p>
+      </section>
+
+      <!-- ── Slide 3: The engineering response ──────────────────────── -->
+      <section class="slide">
+        <h2>Fish ladders — <span class="accent">300 years of design.</span> Still hard to do well.</h2>
+        <ul class="body">
+          <li>A series of stepped pools; water flows down; fish swim up against the current.</li>
+          <li>Every design must satisfy <strong>biology</strong> (swim limits, rest pockets, attraction signal), <strong>hydraulics</strong> (turbulence, vorticity, depth), and <strong>engineering</strong> (cost, regulation) — simultaneously.</li>
+          <li>Today: hand-designed by specialists using rules-of-thumb older than the EPA. Months per iteration. A handful of alternatives explored per project.</li>
+        </ul>
+        <p class="visual-note">[ Visual: top-down vertical-slot fishway with flow arrows + fish silhouettes. ]</p>
+      </section>
+
+      <!-- ── Slide 4: FishFlow ──────────────────────────────────────── -->
+      <section class="slide">
+        <h2>Upload a fishway design. <span class="accent">Get a verdict in 30 seconds.</span></h2>
+        <ul class="body">
+          <li><strong>Input:</strong> a 3D model + a handful of flow and species parameters.</li>
+          <li><strong>Output:</strong> a regulator-grade report — will fish pass? for which species? what fails? what to change?</li>
+          <li>Replaces months of specialist work with minutes of automated analysis.</li>
+          <li>Every threshold cites peer-reviewed biology — six decades of research, regulator standards, nothing made up.</li>
+          <li>When iteration becomes cheap, the answer gets better: optimal for <em>this</em> site, <em>this</em> species, <em>this</em> flow — not "what worked at Bonneville."</li>
+        </ul>
+        <p class="visual-note">[ Visual: months → minutes split-screen, or report screenshot with verdict + plate. ]</p>
+      </section>
+
+      <!-- ── Slide 5: How — the pipeline (AI + knowledge base) ─────── -->
+      <section class="slide">
+        <h2>Six steps, <span class="accent">two AI agents,</span> one verdict.</h2>
+
+        <img class="arch-img" src="architecture-pipeline.png"
+             alt="FishFlow pipeline: translate → mesh → solve → render → assess → report. Translate and Assess steps are LLM-driven (Sonnet 4.5); the others are deterministic.">
+
+        <ul class="body">
+          <li><strong>Translate</strong> turns a few flow parameters + a 3D mesh into a full OpenFOAM CFD case. <strong>Assess</strong> reads the CFD output + species thresholds and writes the verdict prose. Both Sonnet 4.5.</li>
+          <li>A <strong>deterministic verdict engine</strong> reads peer-reviewed biology thresholds and computes pass/fail. The LLM narrates the verdict — it can <em>never</em> override it. 350+ tests guard the contract.</li>
+          <li>Every threshold cites a source — <strong>NMFS-2023, USFWS-2024, Matica-2020, Bell-1991</strong> — version-controlled, audit-trailed, six decades of research behind every "passed" or "failed."</li>
+        </ul>
+
+        <div class="chip-row">
+          <span class="chip">Thoughtful model usage</span>
+          <span class="chip">Prompt engineering</span>
+          <span class="chip">Guardrails</span>
+          <span class="chip">Knowledge base</span>
+          <span class="chip">Agent orchestration</span>
+        </div>
+      </section>
+
+      <!-- ── Slide 6: How — scale-to-zero architecture ───────────────── -->
+      <section class="slide">
+        <h2>Scale to zero — <span class="accent">the architecture is the sustainability story.</span></h2>
+
+        <img class="arch-img compact" src="architecture-cloud.png"
+             alt="FishFlow cloud architecture: Browser → CloudFront → API Lambda → S3 → Router Lambda → Fargate (2 min, transient) → S3 → Browser. ElectricityMap callout reads live grid carbon intensity.">
+
+        <ul class="body">
+          <li><strong>Serverless end-to-end.</strong> Lambdas receive uploads + dispatch the pipeline. Fargate spins up, runs ~2 minutes, exits. Nothing standing between runs.</li>
+          <li>Every run reads <strong>live grid carbon intensity</strong> from ElectricityMap and attaches it to the report. The verdict comes with the carbon cost of getting it.</li>
+          <li>The pattern reuses for any scientific tool that wants to run on demand and rest in between.</li>
+        </ul>
+
+        <dl class="cost-callout">
+          <dt>Idle cost</dt><dd>~$0.10 / month (storage + CDN)</dd>
+          <dt>Active cost</dt><dd>~$0.20 per pipeline run</dd>
+          <dt>Compute hours wasted</dt><dd>zero</dd>
+        </dl>
+      </section>
+
+      <!-- ── Slide 6: Gratitude ─────────────────────────────────────── -->
+      <section class="slide gratitude">
+        <h2>This work isn't ours alone.</h2>
+        <div class="body">
+          <p>Grateful to the salmon — keystone species, the ones who carry ocean carbon back into the forest, the ones who have always come home.</p>
+          <p>Grateful to the indigenous communities who stewarded these waters long before us — and who remind us that conservation is relationship, not extraction.</p>
+          <p>Grateful to the cloud — for letting us do work like this, share work like this, scale work like this, without anyone having to build a data center first.</p>
+        </div>
+        <p class="closer">The work continues. We're grateful to be part of it.</p>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Footer chrome -->
+  <div class="chrome">
+    <span class="hint">← →  navigate  ·  N  notes  ·  F  fullscreen</span>
+    <span class="counter"><span id="cur">1</span> / <span id="total">6</span></span>
+  </div>
+
+  <!-- Speaker notes (toggle with 'n') -->
+  <aside class="speaker-notes" id="notes">
+    <!-- Filled by JS from data-* attributes per slide; see below -->
+  </aside>
+
+  <script>
+    // ────────────────────────────────────────────────────────────────────
+    // Speaker notes content (kept here so the slide HTML stays clean).
+    // ────────────────────────────────────────────────────────────────────
+    const NOTES = [
+      { time: "~15 s", text: "Thank you for being here. I want to tell you about something I'm grateful exists." },
+      { time: "~80 s", text: "Frame the tension: clean energy is good, the cost to fish is real, both are true at once. Sit on the 17-listed-species number." },
+      { time: "~75 s", text: "Three constraints in tension. Specialists do this by hand. Iteration is expensive — so designs are conservative, not optimal." },
+      { time: "~80 s", text: "Here's what FishFlow does. Lead with the user-visible outcome (30 seconds, regulator-grade). Then the why: when iteration is cheap, you optimize per site instead of inheriting old answers." },
+      { time: "~80 s", text: "Walk through the pipeline. The two terracotta-bordered steps are AI-driven — translate turns parameters into a CFD case, assess narrates the verdict. The four in between are deterministic CFD and rendering. The LLM is load-bearing but contained: it narrates, it can never override the deterministic verdict engine. Linger on the 'six decades of research' line — the knowledge base IS the moat." },
+      { time: "~70 s", text: "Walk left-to-right through the architecture. Pause on Fargate (the dashed terracotta box) — that's the only thing running while a verdict is being computed; before and after, it doesn't exist. Carbon intensity isn't decorative — it's closing-the-loop honesty about what the pipeline actually costs." },
+      { time: "~60 s", text: "Read this slowly. Let pauses land. The closer is a quiet exit — let silence land for a beat after 'grateful to be part of it.'" },
+    ];
+
+    const slides = document.querySelectorAll('.slide');
+    const track = document.getElementById('track');
+    const cur = document.getElementById('cur');
+    const total = document.getElementById('total');
+    const notes = document.getElementById('notes');
+    total.textContent = slides.length;
+
+    let i = 0;
+    function render() {
+      track.style.transform = `translateX(-${i * 100}vw)`;
+      cur.textContent = i + 1;
+      const n = NOTES[i];
+      notes.innerHTML = n
+        ? `<span class="timing">Slide ${i + 1} · ${n.time}</span><h3>Speaker note</h3><p>${n.text}</p>`
+        : '';
+      // Persist position in URL hash for permalinks
+      if (history.replaceState) history.replaceState(null, '', `#${i + 1}`);
+    }
+    function next() { if (i < slides.length - 1) { i++; render(); } }
+    function prev() { if (i > 0) { i--; render(); } }
+    function go(n)  { i = Math.max(0, Math.min(slides.length - 1, n)); render(); }
+
+    // Initial deep-link via hash (e.g. open ...#3 to land on slide 3)
+    const hashN = parseInt(location.hash.replace('#', ''), 10);
+    if (!isNaN(hashN)) go(hashN - 1); else render();
+
+    document.addEventListener('keydown', (e) => {
+      switch (e.key) {
+        case 'ArrowRight': case 'PageDown': case ' ':
+          e.preventDefault(); next(); break;
+        case 'ArrowLeft': case 'PageUp': case 'Backspace':
+          e.preventDefault(); prev(); break;
+        case 'Home': go(0); break;
+        case 'End': go(slides.length - 1); break;
+        case 'n': case 'N':
+          notes.classList.toggle('visible'); break;
+        case 'f': case 'F':
+          if (document.fullscreenElement) document.exitFullscreen();
+          else document.documentElement.requestFullscreen();
+          break;
+        case 'Escape':
+          notes.classList.remove('visible'); break;
+      }
+    });
+
+    // Click on the right half of the screen advances; left half goes back.
+    // Skipped when speaker notes are open (so clicking notes doesn't navigate).
+    document.getElementById('stage').addEventListener('click', (e) => {
+      if (notes.classList.contains('visible')) return;
+      const x = e.clientX / window.innerWidth;
+      if (x > 0.5) next(); else prev();
+    });
+  </script>
+</body>
+</html>

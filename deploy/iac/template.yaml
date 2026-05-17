@@ -1,21 +1,19 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: >
-  FishFlow biology pipeline — v1 MVP architecture.
-
-  Single region (us-west-2). Router Lambda dispatches each request to a
-  Fargate task that runs the entire pipeline (translate → mesh → solve →
-  render → assess → report) inline using the OpenFOAM container.
-
-  v2 (deferred): cross-region carbon-aware routing — Router picks the
-  greenest AWS region per ElectricityMap forecast and launches the Fargate
-  task there. Current Router queries ElectricityMap for the report-footer
-  reading only.
-
+Description: "FishFlow biology pipeline \u2014 v1 MVP architecture.\nSingle region\
+  \ (us-west-2). Router Lambda dispatches each request to a Fargate task that runs\
+  \ the entire pipeline (translate \u2192 mesh \u2192 solve \u2192 render \u2192 assess\
+  \ \u2192 report) inline using the OpenFOAM container.\nv2 (deferred): cross-region\
+  \ carbon-aware routing \u2014 Router picks the greenest AWS region per ElectricityMap\
+  \ forecast and launches the Fargate task there. Current Router queries ElectricityMap\
+  \ for the report-footer reading only.\n"
 Parameters:
   EnvName:
     Type: String
-    AllowedValues: [dev, staging, prod]
+    AllowedValues:
+    - dev
+    - staging
+    - prod
     Default: dev
   ElectricityMapZone:
     Type: String
@@ -24,166 +22,366 @@ Parameters:
   LlmMonthlyBudgetUsd:
     Type: Number
     Default: 15
-    Description: |
-      MVP safety-net alarm threshold for LLM spend (translate + assess
+    Description: 'MVP safety-net alarm threshold for LLM spend (translate + assess
+
       OpenRouter calls). Tripwire, not a production cap.
+
+      '
   PipelineMonthlyBudgetUsd:
     Type: Number
     Default: 40
-    Description: |
-      MVP safety-net alarm threshold for total pipeline spend (Fargate +
+    Description: 'MVP safety-net alarm threshold for total pipeline spend (Fargate
+      +
+
       S3 + LLM + egress + ECR).
 
+      '
+  EcsSubnetsCsv:
+    Type: CommaDelimitedList
+    Description: 'CSV of subnet IDs the Router Lambda passes to ecs.run_task. Default
+
+      is all four default-VPC public subnets in us-west-2 (a/b/c/d) per
+
+      subtask 06''s discovery + subtask 07''s AZ-resilience follow-up.
+
+      Replace if deploying into a non-default VPC.
+
+      '
+    Default: subnet-0e29172e519406a62,subnet-044d994d6b2802eef,subnet-07923f5400023e0d0,subnet-0729ae4a53715e567
+  EcsSecurityGroupId:
+    Type: String
+    Description: 'Security group ID the Router Lambda passes to ecs.run_task. Default
+
+      is the default-VPC default SG (allows all egress, no inbound).
+
+      '
+    Default: sg-0d37c52442beaff22
 Globals:
   Function:
     Runtime: python3.11
     Tracing: Active
     Environment:
       Variables:
-        FISHFLOW_ENV: !Ref EnvName
+        FISHFLOW_ENV:
+          Ref: EnvName
         FISHFLOW_LLM_SECRET_ID: fishflow/llm/openrouter
         FISHFLOW_ELECTRICITYMAP_SECRET_ID: fishflow/electricitymap/api_key
-        FISHFLOW_INPUT_BUCKET: !Ref InputBucket
-        FISHFLOW_OUTPUT_BUCKET: !Ref OutputBucket
-        FISHFLOW_ECS_CLUSTER: !Ref PipelineCluster
-        FISHFLOW_TASK_DEFINITION: !Ref PipelineTaskDefinition
-        FISHFLOW_ELECTRICITYMAP_ZONE: !Ref ElectricityMapZone
-
+        FISHFLOW_INPUT_BUCKET:
+          Ref: InputBucket
+        FISHFLOW_OUTPUT_BUCKET:
+          Ref: OutputBucket
+        FISHFLOW_ECS_CLUSTER:
+          Ref: PipelineCluster
+        FISHFLOW_TASK_DEFINITION:
+          Ref: PipelineTaskDefinition
+        FISHFLOW_ELECTRICITYMAP_ZONE:
+          Ref: ElectricityMapZone
 Resources:
-  # ---- S3 ------------------------------------------------------------------
-  # Notification wiring lives on RouterFunction.Events.InputUploaded so SAM
-  # auto-resolves the circular dependency between Bucket and Function.
   InputBucket:
     Type: AWS::S3::Bucket
     Properties:
-      BucketName: !Sub fishflow-${EnvName}-inputs-${AWS::AccountId}
+      BucketName:
+        Fn::Sub: fishflow-${EnvName}-inputs-${AWS::AccountId}
       LifecycleConfiguration:
         Rules:
-          - Id: AgeOutInputs
-            Status: Enabled
-            ExpirationInDays: 30
-
+        - Id: AgeOutInputs
+          Status: Enabled
+          ExpirationInDays: 30
+      CorsConfiguration:
+        CorsRules:
+        - AllowedOrigins:
+          - '*'
+          AllowedMethods:
+          - PUT
+          - GET
+          - HEAD
+          AllowedHeaders:
+          - '*'
+          ExposedHeaders:
+          - ETag
+    Metadata:
+      SamResourceId: InputBucket
   OutputBucket:
     Type: AWS::S3::Bucket
     Properties:
-      BucketName: !Sub fishflow-${EnvName}-outputs-${AWS::AccountId}
-      # No lifecycle rule — assess.json + report.pdf are durable per
-      # aws.md §11.1. Add per-user retention rules in v2.
-
-  # ---- ECR repo for the Fargate container image ----------------------------
+      BucketName:
+        Fn::Sub: fishflow-${EnvName}-outputs-${AWS::AccountId}
+      CorsConfiguration:
+        CorsRules:
+        - AllowedOrigins:
+          - '*'
+          AllowedMethods:
+          - GET
+          - HEAD
+          AllowedHeaders:
+          - '*'
+          ExposedHeaders:
+          - ETag
+    Metadata:
+      SamResourceId: OutputBucket
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName:
+        Fn::Sub: fishflow-${EnvName}-frontend-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+        - ObjectOwnership: BucketOwnerEnforced
+    Metadata:
+      SamResourceId: FrontendBucket
+  FrontendOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name:
+          Fn::Sub: fishflow-${EnvName}-frontend-oac
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+    Metadata:
+      SamResourceId: FrontendOAC
+  FrontendDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_100
+        HttpVersion: http2
+        Origins:
+        - Id: FrontendBucketOrigin
+          DomainName:
+            Fn::GetAtt:
+            - FrontendBucket
+            - RegionalDomainName
+          S3OriginConfig:
+            OriginAccessIdentity: ''
+          OriginAccessControlId:
+            Fn::GetAtt:
+            - FrontendOAC
+            - Id
+        DefaultCacheBehavior:
+          TargetOriginId: FrontendBucketOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+          - GET
+          - HEAD
+          - OPTIONS
+          CachedMethods:
+          - GET
+          - HEAD
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+        CacheBehaviors:
+        - PathPattern: /assets/*
+          TargetOriginId: FrontendBucketOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+          - GET
+          - HEAD
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+        - PathPattern: /index.html
+          TargetOriginId: FrontendBucketOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+          - GET
+          - HEAD
+          Compress: true
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+        CustomErrorResponses:
+        - ErrorCode: 403
+          ResponseCode: 200
+          ResponsePagePath: /index.html
+        - ErrorCode: 404
+          ResponseCode: 200
+          ResponsePagePath: /index.html
+    Metadata:
+      SamResourceId: FrontendDistribution
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket:
+        Ref: FrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Sid: AllowCloudFrontOAC
+          Effect: Allow
+          Principal:
+            Service: cloudfront.amazonaws.com
+          Action: s3:GetObject
+          Resource:
+            Fn::Sub: ${FrontendBucket.Arn}/*
+          Condition:
+            StringEquals:
+              AWS:SourceArn:
+                Fn::Sub: arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}
+    Metadata:
+      SamResourceId: FrontendBucketPolicy
   PipelineImageRepo:
     Type: AWS::ECR::Repository
     Properties:
-      RepositoryName: !Sub fishflow-${EnvName}-pipeline
+      RepositoryName:
+        Fn::Sub: fishflow-${EnvName}-pipeline
       ImageScanningConfiguration:
         ScanOnPush: true
       LifecyclePolicy:
-        LifecyclePolicyText: |
-          {
-            "rules": [{
-              "rulePriority": 1,
-              "description": "Keep last 5 images",
-              "selection": {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 5},
-              "action": {"type": "expire"}
-            }]
-          }
-
-  # ---- ECS cluster + Fargate task definition -------------------------------
+        LifecyclePolicyText: "{\n  \"rules\": [{\n    \"rulePriority\": 1,\n    \"\
+          description\": \"Keep last 5 images\",\n    \"selection\": {\"tagStatus\"\
+          : \"any\", \"countType\": \"imageCountMoreThan\", \"countNumber\": 5},\n\
+          \    \"action\": {\"type\": \"expire\"}\n  }]\n}\n"
+    Metadata:
+      SamResourceId: PipelineImageRepo
   PipelineCluster:
     Type: AWS::ECS::Cluster
     Properties:
-      ClusterName: !Sub fishflow-${EnvName}-pipeline
-      CapacityProviders: [FARGATE]
+      ClusterName:
+        Fn::Sub: fishflow-${EnvName}-pipeline
+      CapacityProviders:
+      - FARGATE
       ClusterSettings:
-        - Name: containerInsights
-          Value: enabled
-
-  # PipelineTaskExecutionRole — Fargate uses this to pull the image + write
-  # logs. Distinct from PipelineTaskRole, which the running container assumes.
+      - Name: containerInsights
+        Value: enabled
+    Metadata:
+      SamResourceId: PipelineCluster
   PipelineTaskExecutionRole:
     Type: AWS::IAM::Role
     Properties:
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
-          - Effect: Allow
-            Principal: {Service: ecs-tasks.amazonaws.com}
-            Action: sts:AssumeRole
+        - Effect: Allow
+          Principal:
+            Service: ecs-tasks.amazonaws.com
+          Action: sts:AssumeRole
       ManagedPolicyArns:
-        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
-
-  # PipelineTaskRole — the running container assumes this for S3 +
-  # Secrets Manager + CloudWatch access. Separate from the execution role.
+      - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+    Metadata:
+      SamResourceId: PipelineTaskExecutionRole
   PipelineTaskRole:
     Type: AWS::IAM::Role
     Properties:
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
-          - Effect: Allow
-            Principal: {Service: ecs-tasks.amazonaws.com}
-            Action: sts:AssumeRole
+        - Effect: Allow
+          Principal:
+            Service: ecs-tasks.amazonaws.com
+          Action: sts:AssumeRole
       Policies:
-        - PolicyName: pipeline-s3-secrets-cloudwatch
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: [s3:GetObject, s3:ListBucket]
-                Resource:
-                  - !Sub arn:aws:s3:::${InputBucket}
-                  - !Sub arn:aws:s3:::${InputBucket}/*
-              - Effect: Allow
-                Action: [s3:PutObject]
-                Resource: !Sub arn:aws:s3:::${OutputBucket}/*
-              - Effect: Allow
-                Action: secretsmanager:GetSecretValue
-                Resource:
-                  - !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:fishflow/llm/openrouter-*
-              - Effect: Allow
-                Action: cloudwatch:PutMetricData
-                Resource: '*'
-                Condition:
-                  StringEquals:
-                    cloudwatch:namespace: FishFlow/PipelineStep
-
+      - PolicyName: pipeline-s3-secrets-cloudwatch
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - s3:GetObject
+            - s3:ListBucket
+            Resource:
+            - Fn::Sub: arn:aws:s3:::${InputBucket}
+            - Fn::Sub: arn:aws:s3:::${InputBucket}/*
+          - Effect: Allow
+            Action:
+            - s3:PutObject
+            Resource:
+              Fn::Sub: arn:aws:s3:::${OutputBucket}/*
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource:
+            - Fn::Sub: arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:fishflow/llm/openrouter-*
+          - Effect: Allow
+            Action: cloudwatch:PutMetricData
+            Resource: '*'
+            Condition:
+              StringEquals:
+                cloudwatch:namespace: FishFlow/PipelineStep
+          # Subtask 19 — Bedrock LLM-provider grant. Sonnet 4.x in us-west-2
+          # requires a cross-region inference profile (`us.` prefix; see
+          # dev/fishflow/llm/bedrock.py DEFAULT_MODEL comment). Cross-region
+          # inference needs InvokeModel on BOTH (a) the inference-profile ARN
+          # and (b) the underlying foundation-model ARN in EVERY region the
+          # profile may route to (us-east-1, us-east-2, us-west-2 for `us.*`).
+          # Wildcarded region in the foundation-model line covers all three.
+          # If the default model in bedrock.py changes, update both Resources
+          # below in parallel.
+          - Effect: Allow
+            Action: bedrock:InvokeModel
+            Resource:
+            - arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-4-5-*
+            - arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-4-6
+            - Fn::Sub: arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-4-5-*
+            - Fn::Sub: arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-4-6
+    Metadata:
+      SamResourceId: PipelineTaskRole
   PipelineLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub /aws/ecs/fishflow-${EnvName}-pipeline
+      LogGroupName:
+        Fn::Sub: /aws/ecs/fishflow-${EnvName}-pipeline
       RetentionInDays: 14
-
+    Metadata:
+      SamResourceId: PipelineLogGroup
   PipelineTaskDefinition:
     Type: AWS::ECS::TaskDefinition
     Properties:
-      Family: !Sub fishflow-${EnvName}-pipeline
-      Cpu: '2048'        # 2 vCPU — right-size after first CloudWatch readings
-      Memory: '8192'     # 8 GB — solve is memory-bound on the cloud CPU
+      Family:
+        Fn::Sub: fishflow-${EnvName}-pipeline
+      Cpu: '2048'
+      Memory: '8192'
       NetworkMode: awsvpc
-      RequiresCompatibilities: [FARGATE]
-      ExecutionRoleArn: !GetAtt PipelineTaskExecutionRole.Arn
-      TaskRoleArn: !GetAtt PipelineTaskRole.Arn
+      RequiresCompatibilities:
+      - FARGATE
+      ExecutionRoleArn:
+        Fn::GetAtt:
+        - PipelineTaskExecutionRole
+        - Arn
+      TaskRoleArn:
+        Fn::GetAtt:
+        - PipelineTaskRole
+        - Arn
       ContainerDefinitions:
-        - Name: pipeline
-          Image: !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/fishflow-${EnvName}-pipeline:latest
-          Essential: true
-          LogConfiguration:
-            LogDriver: awslogs
-            Options:
-              awslogs-group: !Ref PipelineLogGroup
-              awslogs-region: !Ref AWS::Region
-              awslogs-stream-prefix: pipeline
-          Environment:
-            - Name: FISHFLOW_INPUT_BUCKET
-              Value: !Ref InputBucket
-            - Name: FISHFLOW_OUTPUT_BUCKET
-              Value: !Ref OutputBucket
-            - Name: FISHFLOW_LLM_SECRET_ID
-              Value: fishflow/llm/openrouter
-            - Name: FISHFLOW_ALLOW_CHECKMESH_WARNINGS
-              Value: '1'
-
-  # ---- Router Lambda (S3 event → ecs.run_task) -----------------------------
+      - Name: pipeline
+        Image:
+          Fn::Sub: ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/fishflow-${EnvName}-pipeline:latest
+        Essential: true
+        LogConfiguration:
+          LogDriver: awslogs
+          Options:
+            awslogs-group:
+              Ref: PipelineLogGroup
+            awslogs-region:
+              Ref: AWS::Region
+            awslogs-stream-prefix: pipeline
+        Environment:
+        - Name: INPUT_BUCKET
+          Value:
+            Ref: InputBucket
+        - Name: OUTPUT_BUCKET
+          Value:
+            Ref: OutputBucket
+        - Name: FISHFLOW_LLM_SECRET_ID
+          Value: fishflow/llm/openrouter
+        - Name: FISHFLOW_ALLOW_CHECKMESH_WARNINGS
+          Value: '1'
+        # Subtask 19 — Bedrock provider selection. The container's
+        # _smoke_env helper reads this when invoking the per-step
+        # smoke_test.sh and propagates it into dev/scripts/run_*.py's
+        # provider auto-detect. Flip to 'openrouter' (OR remove the
+        # var) for a one-line rollback to the OpenRouter path.
+        - Name: FISHFLOW_DEFAULT_PROVIDER
+          Value: bedrock
+        # `us.` cross-region inference profile (required for on-demand
+        # Sonnet 4.x invocation in us-west-2). See bedrock.py DEFAULT_MODEL.
+        - Name: FISHFLOW_DEFAULT_MODEL
+          Value: us.anthropic.claude-sonnet-4-5-20250929-v1:0
+    Metadata:
+      SamResourceId: PipelineTaskDefinition
   RouterFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -191,55 +389,145 @@ Resources:
       Handler: handler.lambda_handler
       MemorySize: 256
       Timeout: 30
+      Environment:
+        Variables:
+          FISHFLOW_ECS_SUBNETS:
+            Fn::Join:
+            - ','
+            - Ref: EcsSubnetsCsv
+          FISHFLOW_ECS_SECURITY_GROUP:
+            Ref: EcsSecurityGroupId
       Policies:
-        - Version: '2012-10-17'
-          Statement:
-            - Effect: Allow
-              Action: [s3:GetObject, s3:PutObject]
-              Resource:
-                - !Sub arn:aws:s3:::${InputBucket}/*
-            - Effect: Allow
-              Action: secretsmanager:GetSecretValue
-              Resource:
-                - !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:fishflow/electricitymap/api_key-*
-            - Effect: Allow
-              Action: ecs:RunTask
-              Resource: !Ref PipelineTaskDefinition
-            - Effect: Allow
-              Action: iam:PassRole
-              Resource:
-                - !GetAtt PipelineTaskExecutionRole.Arn
-                - !GetAtt PipelineTaskRole.Arn
-      # S3 notification is attached out-of-band post-deploy — see
-      # deploy/README.md §5 "Wire S3 → Router notification". SAM's Events.S3
-      # creates a circular dep when both bucket + function live in the same
-      # template; two-phase deploy is the canonical workaround.
-
-  # Lambda permission allowing S3 to invoke RouterFunction. Created up-front
-  # so the post-deploy `put-bucket-notification-configuration` step doesn't
-  # need a follow-up permission grant.
+      - Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action:
+          - s3:GetObject
+          - s3:PutObject
+          Resource:
+          - Fn::Sub: arn:aws:s3:::${InputBucket}/*
+        - Effect: Allow
+          Action: secretsmanager:GetSecretValue
+          Resource:
+          - Fn::Sub: arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:fishflow/electricitymap/api_key-*
+        - Effect: Allow
+          Action: ecs:RunTask
+          Resource:
+            Ref: PipelineTaskDefinition
+        - Effect: Allow
+          Action: iam:PassRole
+          Resource:
+          - Fn::GetAtt:
+            - PipelineTaskExecutionRole
+            - Arn
+          - Fn::GetAtt:
+            - PipelineTaskRole
+            - Arn
+    Metadata:
+      SamResourceId: RouterFunction
   RouterFromS3Permission:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunction
-      FunctionName: !Ref RouterFunction
+      FunctionName:
+        Ref: RouterFunction
       Principal: s3.amazonaws.com
-      SourceAccount: !Ref AWS::AccountId
-      SourceArn: !Sub arn:aws:s3:::fishflow-${EnvName}-inputs-${AWS::AccountId}
-
-  # ---- API Lambdas ---------------------------------------------------------
-  # Shared HTTP API — both API Lambdas attach to it. CORS open for v1 MVP
-  # (any origin); tighten to the frontend's deployed hostname once known.
+      SourceAccount:
+        Ref: AWS::AccountId
+      SourceArn:
+        Fn::Sub: arn:aws:s3:::fishflow-${EnvName}-inputs-${AWS::AccountId}
+    Metadata:
+      SamResourceId: RouterFromS3Permission
+  # Subtask 20 — Cognito user pool fronting the public API.
+  # Self-signup on, email-as-username, email verification required, MFA off.
+  # Password policy is demo-friendly (no symbols) so judges can create
+  # accounts in-app; PreventUserExistenceErrors masks "does this email
+  # exist" enumeration.
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName:
+        Fn::Sub: fishflow-${EnvName}-users
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: false
+      UsernameAttributes:
+      - email
+      AutoVerifiedAttributes:
+      - email
+      MfaConfiguration: 'OFF'
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+      Schema:
+      - Name: email
+        AttributeDataType: String
+        Mutable: false
+        Required: true
+    Metadata:
+      SamResourceId: UserPool
+  # Public SPA client. No client secret (browsers can't safeguard one).
+  # OAuth flows are OFF; the FE uses the SDK auth path (USER_PASSWORD_AUTH
+  # / USER_SRP_AUTH). REFRESH_TOKEN_AUTH stays on so id-tokens can be
+  # rotated without a fresh login. USER_PASSWORD_AUTH is required by the
+  # paid-smoke script too (initiate-auth needs an explicit flow).
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName:
+        Fn::Sub: fishflow-${EnvName}-spa
+      UserPoolId:
+        Ref: UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+      - ALLOW_USER_PASSWORD_AUTH
+      - ALLOW_USER_SRP_AUTH
+      - ALLOW_REFRESH_TOKEN_AUTH
+      PreventUserExistenceErrors: ENABLED
+      AllowedOAuthFlowsUserPoolClient: false
+      SupportedIdentityProviders:
+      - COGNITO
+    Metadata:
+      SamResourceId: UserPoolClient
   PublicApi:
     Type: AWS::Serverless::HttpApi
     Properties:
-      StageName: !Ref EnvName
+      StageName:
+        Ref: EnvName
       CorsConfiguration:
-        AllowMethods: [GET, POST, OPTIONS]
-        AllowHeaders: [content-type, authorization]
-        AllowOrigins: ['*']
+        AllowMethods:
+        - GET
+        - POST
+        - OPTIONS
+        AllowHeaders:
+        - content-type
+        - authorization
+        AllowOrigins:
+        - '*'
         MaxAge: 600
-
+      # Subtask 20 — HttpApi v2 JWT authorizer wired as the default. Every
+      # route (POST /requests + GET /requests/{request_id}/result) is gated
+      # unless explicitly opted out. OPTIONS preflight is exempted by
+      # HttpApi when CorsConfiguration is present (verified via
+      # apigatewayv2 get-routes after deploy; CORS routes carry
+      # AuthorizationType=NONE automatically).
+      # Note: claims arrive at event.requestContext.authorizer.jwt.claims.*
+      # (the `jwt.` segment is v2-specific; REST v1 omits it).
+      Auth:
+        DefaultAuthorizer: CognitoAuthorizer
+        Authorizers:
+          CognitoAuthorizer:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              audience:
+              - Ref: UserPoolClient
+              issuer:
+                Fn::Sub: https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+    Metadata:
+      SamResourceId: PublicApi
   UploadUrlFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -248,19 +536,22 @@ Resources:
       MemorySize: 256
       Timeout: 10
       Policies:
-        - Version: '2012-10-17'
-          Statement:
-            - Effect: Allow
-              Action: s3:PutObject
-              Resource: !Sub arn:aws:s3:::${InputBucket}/*
+      - Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action: s3:PutObject
+          Resource:
+            Fn::Sub: arn:aws:s3:::${InputBucket}/*
       Events:
         UploadUrl:
           Type: HttpApi
           Properties:
-            ApiId: !Ref PublicApi
+            ApiId:
+              Ref: PublicApi
             Method: POST
             Path: /requests
-
+    Metadata:
+      SamResourceId: UploadUrlFunction
   ResultFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -269,51 +560,181 @@ Resources:
       MemorySize: 256
       Timeout: 10
       Policies:
-        - Version: '2012-10-17'
-          Statement:
-            - Effect: Allow
-              Action: [s3:GetObject, s3:HeadObject]
-              Resource: !Sub arn:aws:s3:::${OutputBucket}/*
+      - Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action: s3:GetObject
+          Resource:
+            Fn::Sub: arn:aws:s3:::${OutputBucket}/*
+        - Effect: Allow
+          Action: s3:GetObject
+          Resource:
+            Fn::Sub: arn:aws:s3:::${InputBucket}/*
+        - Effect: Allow
+          Action: s3:ListBucket
+          Resource:
+          - Fn::Sub: arn:aws:s3:::${OutputBucket}
+          - Fn::Sub: arn:aws:s3:::${InputBucket}
       Events:
         Result:
           Type: HttpApi
           Properties:
-            ApiId: !Ref PublicApi
+            ApiId:
+              Ref: PublicApi
             Method: GET
             Path: /requests/{request_id}/result
-
-  # ---- Cost-budget alarms (aws.md §10 hard constraint) --------------------
+    Metadata:
+      SamResourceId: ResultFunction
   LlmMonthlyBudget:
     Type: AWS::Budgets::Budget
     Properties:
       Budget:
-        BudgetName: !Sub fishflow-${EnvName}-llm-monthly
+        BudgetName:
+          Fn::Sub: fishflow-${EnvName}-llm-monthly
         BudgetType: COST
         TimeUnit: MONTHLY
         BudgetLimit:
-          Amount: !Ref LlmMonthlyBudgetUsd
+          Amount:
+            Ref: LlmMonthlyBudgetUsd
           Unit: USD
-
+    Metadata:
+      SamResourceId: LlmMonthlyBudget
   PipelineMonthlyBudget:
     Type: AWS::Budgets::Budget
     Properties:
       Budget:
-        BudgetName: !Sub fishflow-${EnvName}-pipeline-monthly
+        BudgetName:
+          Fn::Sub: fishflow-${EnvName}-pipeline-monthly
         BudgetType: COST
         TimeUnit: MONTHLY
         BudgetLimit:
-          Amount: !Ref PipelineMonthlyBudgetUsd
+          Amount:
+            Ref: PipelineMonthlyBudgetUsd
           Unit: USD
-
+    Metadata:
+      SamResourceId: PipelineMonthlyBudget
+  # Subtask 21: 4-widget operations dashboard for hackathon demo.
+  # All widgets read from log groups + metrics that already exist
+  # post-subtask-20. Carbon-tier widget reads from carbon_tier=
+  # log lines added to deploy/handlers/router/handler.py in this
+  # subtask; it will have no backfill prior to first Router invocation
+  # after deploy, hence the 6h window vs 1d on the other three.
+  FishFlowDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName:
+        Fn::Sub: fishflow-${EnvName}-ops
+      DashboardBody:
+        Fn::Sub: |
+          {
+            "widgets": [
+              {
+                "type": "log",
+                "x": 0, "y": 0, "width": 12, "height": 6,
+                "properties": {
+                  "region": "${AWS::Region}",
+                  "title": "Pipeline wall-clock p50 / p95 (Fargate, 1d)",
+                  "view": "timeSeries",
+                  "stacked": false,
+                  "logGroupNames": ["${PipelineLogGroup}"],
+                  "query": "SOURCE '${PipelineLogGroup}' | fields @timestamp, @message\n| filter @message like /pipeline complete/\n| parse @message /total_seconds=(?<total_seconds>[\\d.]+)/\n| stats pct(total_seconds, 50) as p50, pct(total_seconds, 95) as p95 by bin(1h)"
+                }
+              },
+              {
+                "type": "metric",
+                "x": 12, "y": 0, "width": 12, "height": 6,
+                "properties": {
+                  "region": "${AWS::Region}",
+                  "title": "Lambda 4xx / 5xx errors (router + upload_url + result, 1d)",
+                  "view": "timeSeries",
+                  "stacked": true,
+                  "period": 3600,
+                  "stat": "Sum",
+                  "yAxis": { "left": { "min": 0 } },
+                  "metrics": [
+                    [ "AWS/Lambda", "Errors", "FunctionName", "${RouterFunction}",     { "label": "router errors" } ],
+                    [ "AWS/Lambda", "Errors", "FunctionName", "${UploadUrlFunction}",  { "label": "upload_url errors" } ],
+                    [ "AWS/Lambda", "Errors", "FunctionName", "${ResultFunction}",     { "label": "result errors" } ]
+                  ]
+                }
+              },
+              {
+                "type": "log",
+                "x": 0, "y": 6, "width": 12, "height": 6,
+                "properties": {
+                  "region": "${AWS::Region}",
+                  "title": "Carbon-tier dispatch (live / stub / hardcoded, 6h)",
+                  "view": "pie",
+                  "logGroupNames": ["/aws/lambda/${RouterFunction}"],
+                  "query": "SOURCE '/aws/lambda/${RouterFunction}' | fields @timestamp, @message\n| filter @message like /carbon_tier=/\n| parse @message /carbon_tier=(?<tier>\\w+)/\n| stats count() as invocations by tier"
+                }
+              },
+              {
+                "type": "metric",
+                "x": 12, "y": 6, "width": 12, "height": 6,
+                "properties": {
+                  "region": "${AWS::Region}",
+                  "title": "HttpApi 4xx (anonymous-401 dominates this count, 1d)",
+                  "view": "timeSeries",
+                  "stacked": false,
+                  "period": 3600,
+                  "stat": "Sum",
+                  "yAxis": { "left": { "min": 0 } },
+                  "metrics": [
+                    [ "AWS/ApiGateway", "4xx", "ApiId", "${PublicApi}", { "label": "4xx count" } ]
+                  ]
+                }
+              }
+            ]
+          }
+    Metadata:
+      SamResourceId: FishFlowDashboard
 Outputs:
   InputBucketName:
-    Value: !Ref InputBucket
+    Value:
+      Ref: InputBucket
   OutputBucketName:
-    Value: !Ref OutputBucket
+    Value:
+      Ref: OutputBucket
   PipelineImageRepoUri:
-    Value: !GetAtt PipelineImageRepo.RepositoryUri
+    Value:
+      Fn::GetAtt:
+      - PipelineImageRepo
+      - RepositoryUri
   PipelineClusterName:
-    Value: !Ref PipelineCluster
+    Value:
+      Ref: PipelineCluster
   HttpApiEndpoint:
-    Value: !Sub https://${PublicApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvName}
-    Description: Public API base URL — POST /requests and GET /requests/{id}/result. Frontend consumes this.
+    Value:
+      Fn::Sub: https://${PublicApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvName}
+    Description: "Public API base URL \u2014 POST /requests and GET /requests/{id}/result.\
+      \ Frontend consumes this."
+  FrontendBucketName:
+    Value:
+      Ref: FrontendBucket
+    Description: S3 bucket for FE static assets (private; CloudFront-only read).
+  FrontendDistributionId:
+    Value:
+      Ref: FrontendDistribution
+    Description: CloudFront distribution ID. Used by deploy-frontend.sh for invalidations.
+  FrontendUrl:
+    Value:
+      Fn::Sub: https://${FrontendDistribution.DomainName}
+    Description: HTTPS URL for the deployed frontend. Open in browser to see the FishFlow
+      UI.
+  UserPoolId:
+    Value:
+      Ref: UserPool
+    Description: Cognito user pool ID. FE reads as VITE_COGNITO_USER_POOL_ID; smoke
+      script uses for admin-create-user + initiate-auth.
+  UserPoolClientId:
+    Value:
+      Ref: UserPoolClient
+    Description: Cognito user-pool app client ID (public SPA, no secret). FE reads
+      as VITE_COGNITO_USER_POOL_CLIENT_ID.
+  UserPoolRegion:
+    Value:
+      Ref: AWS::Region
+    Description: Region the user pool was provisioned in (us-west-2). FE reads as
+      VITE_COGNITO_REGION.
+

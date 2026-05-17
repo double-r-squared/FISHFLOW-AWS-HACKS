@@ -12,6 +12,7 @@ single source of truth). This module never duplicates it.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import logging
 import os
@@ -42,6 +43,13 @@ SCRATCH_DIRS = ("logs", "reports", ".tmp")
 
 OPENFOAM_BASHRC = "/opt/openfoam12/etc/bashrc"
 SMOKE_TEST_SH = "scripts/smoke_test.sh"
+
+# Six top-level pipeline steps (subtask 14 health-ping granularity).
+# Single source of truth across the entrypoint + status emission +
+# smoke_test.sh's --step / --from argument set.
+STEP_NAMES: tuple[str, ...] = (
+    "translate", "mesh", "solve", "render", "assess", "report",
+)
 
 # v1 MVP only supports `template: "vertical_slot"` (per deploy/api/contract.yaml).
 # All vertical-slot fixtures are chamber-mode (closed-shell baffles inside a
@@ -141,45 +149,168 @@ def run_byom_preprocess(
     return proc.returncode
 
 
-def run_smoke_test_pipeline(
+def _utc_now_iso() -> str:
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def initial_steps_state() -> list[dict]:
+    """Build the steps[] list for the first _status.json write (all pending)."""
+    return [
+        {
+            "name": name,
+            "status": "pending",
+            "started_at": None,
+            "completed_at": None,
+            "duration_s": None,
+        }
+        for name in STEP_NAMES
+    ]
+
+
+def _smoke_env(openrouter_key: str) -> dict:
+    env = os.environ.copy()
+    # Subtask 19: keep the OpenRouter key in env even on the Bedrock
+    # path. smoke_test.sh's preflight requires at least one of
+    # OPENROUTER_API_KEY / ANTHROPIC_API_KEY before invoking any step
+    # — passing the OpenRouter key satisfies that without us editing
+    # the bash check. Provider selection is steered by
+    # FISHFLOW_DEFAULT_PROVIDER below; OpenRouter is the fallback if
+    # the user (or a future incident) flips the env var.
+    env[LLM_ENV_VAR] = openrouter_key
+    env["FISHFLOW_NATIVE_OPENFOAM"] = "1"
+    # Subtask 19: default provider is Bedrock (us-west-2). Honors any
+    # caller override (e.g., the task-def env carries 'bedrock' but a
+    # smoke harness can set 'openrouter' for rollback). Without the
+    # caller setting it, default to Bedrock here too so a manual local
+    # `python -m deploy.handlers.pipeline.run` doesn't silently use
+    # OpenRouter when the user wanted Bedrock.
+    env.setdefault("FISHFLOW_DEFAULT_PROVIDER", "bedrock")
+    env.setdefault(
+        "FISHFLOW_DEFAULT_MODEL",
+        "anthropic.claude-sonnet-4-5-20250929-v1:0",
+    )
+    return env
+
+
+def run_smoke_test_step(
     *,
+    step: str,
+    is_first: bool,
     input_json: Path,
     mesh_dir: Path,
     openrouter_key: str,
 ) -> int:
-    """Shell out to `bash dev/scripts/smoke_test.sh --pipeline …`.
+    """Invoke `bash smoke_test.sh --pipeline` for ONE step.
 
-    `FISHFLOW_NATIVE_OPENFOAM=1` triggers the openfoam_exec helper added
-    in subtask 01 to skip Docker and exec OF utilities directly from PATH.
-    OpenFOAM env is sourced inline via the same bash -c invocation.
+    is_first=True  → no `--from`, smoke_test.sh creates a new case_dir
+                     under .tmp/pipeline_<ts>/.
+    is_first=False → passes `--from <step>` so smoke_test.sh reuses the
+                     most-recent case_dir (the one the first call created).
 
-    Returns the subprocess exit code.
+    `FISHFLOW_NATIVE_OPENFOAM=1` triggers the openfoam_exec helper
+    (subtask 01) to skip Docker. OpenFOAM env is sourced inline via the
+    same bash -c invocation.
+
+    Per-step bash invocations cost ~1-2s startup overhead each (OF env
+    sourcing + smoke_test.sh init) — ~12s total across 6 steps. Trade-off
+    accepted for the per-step status-emission boundary (subtask 14).
     """
-    env = os.environ.copy()
-    env[LLM_ENV_VAR] = openrouter_key
-    env["FISHFLOW_NATIVE_OPENFOAM"] = "1"
-    # Pin to OpenRouter — the auto-detect in dev/ tries Anthropic first if
-    # ANTHROPIC_API_KEY is set; we never set it in the container, but
-    # being explicit defends against any future env-leak.
-    env["FISHFLOW_DEFAULT_PROVIDER"] = "openrouter"
-
+    args = ["--pipeline"]
+    if is_first:
+        args += ["--step", step]
+    else:
+        args += ["--from", step, "--step", step]
+    args += ["--input", str(input_json), "--mesh", str(mesh_dir), "-y"]
     inner_cmd = (
         f"source {shlex.quote(OPENFOAM_BASHRC)} && "
-        f"exec bash {shlex.quote(SMOKE_TEST_SH)} --pipeline "
-        f"--input {shlex.quote(str(input_json))} "
-        f"--mesh {shlex.quote(str(mesh_dir))} -y"
+        f"exec bash {shlex.quote(SMOKE_TEST_SH)} "
+        + " ".join(shlex.quote(a) for a in args)
     )
-    cmd = ["bash", "-c", inner_cmd]
-    logger.info("invoking smoke_test.sh from %s", FISHFLOW_DEV_ROOT)
-    logger.info("command: %s", inner_cmd)
-
-    process = subprocess.run(
-        cmd,
-        env=env,
+    logger.info(
+        "step=%s is_first=%s invoking: %s",
+        step, is_first, inner_cmd,
+    )
+    proc = subprocess.run(
+        ["bash", "-c", inner_cmd],
+        env=_smoke_env(openrouter_key),
         cwd=str(FISHFLOW_DEV_ROOT),
         check=False,
     )
-    return process.returncode
+    return proc.returncode
+
+
+def run_pipeline_with_status(
+    *,
+    layout: "s3_io.S3Layout",
+    request_id: str,
+    input_json: Path,
+    mesh_dir: Path,
+    openrouter_key: str,
+) -> int:
+    """Run all 6 steps in order, emitting _status.json to S3 at each
+    boundary (subtask 14). Returns 0 on full success; first step's exit
+    code on failure (remaining steps stay 'pending' in the final status).
+
+    Status writes are best-effort — failures are logged but never raise
+    (spec: pipeline correctness trumps progress visibility).
+    """
+    steps = initial_steps_state()
+    step_count = len(STEP_NAMES)
+
+    # Initial: all pending; current_step=None signals "starting up".
+    s3_io.write_status(
+        layout, request_id,
+        current_step=None, step_index=0, step_count=step_count, steps=steps,
+    )
+
+    for idx, step in enumerate(STEP_NAMES):
+        # Mark this step running.
+        started_iso = _utc_now_iso()
+        started_mono = time.monotonic()
+        steps[idx]["status"] = "running"
+        steps[idx]["started_at"] = started_iso
+        s3_io.write_status(
+            layout, request_id,
+            current_step=step, step_index=idx, step_count=step_count, steps=steps,
+        )
+
+        rc = run_smoke_test_step(
+            step=step,
+            is_first=(idx == 0),
+            input_json=input_json,
+            mesh_dir=mesh_dir,
+            openrouter_key=openrouter_key,
+        )
+
+        duration_s = round(time.monotonic() - started_mono, 1)
+        completed_iso = _utc_now_iso()
+
+        if rc != 0:
+            steps[idx]["status"] = "failed"
+            steps[idx]["completed_at"] = completed_iso
+            steps[idx]["duration_s"] = duration_s
+            s3_io.write_status(
+                layout, request_id,
+                current_step=step, step_index=idx, step_count=step_count, steps=steps,
+            )
+            return rc
+
+        steps[idx]["status"] = "complete"
+        steps[idx]["completed_at"] = completed_iso
+        steps[idx]["duration_s"] = duration_s
+        s3_io.write_status(
+            layout, request_id,
+            current_step=step, step_index=idx, step_count=step_count, steps=steps,
+        )
+
+    # Final: all complete; current_step=None signals "post-pipeline".
+    # Useful for debuggability even though the 200 response path doesn't
+    # consume the status sidecar.
+    s3_io.write_status(
+        layout, request_id,
+        current_step=None, step_index=step_count, step_count=step_count, steps=steps,
+    )
+    return 0
 
 
 def find_latest_outputs() -> tuple[Path | None, Path | None]:
@@ -415,14 +546,17 @@ def main() -> int:
         if byom_rc != 0:
             raise RuntimeError(f"byom.cli exited {byom_rc}")
 
-        # 7. Run smoke_test.sh against the BYOM-preprocessed mesh dir.
-        exit_code = run_smoke_test_pipeline(
+        # 7. Run smoke_test.sh step-by-step, emitting _status.json
+        #    sidecar to S3 at each boundary (subtask 14 health-pings).
+        exit_code = run_pipeline_with_status(
+            layout=layout,
+            request_id=run_env.request_id,
             input_json=input_json_path,
             mesh_dir=byom_case_dir,
             openrouter_key=openrouter_key,
         )
         if exit_code != 0:
-            raise RuntimeError(f"smoke_test.sh exited {exit_code}")
+            raise RuntimeError(f"smoke_test.sh step exited {exit_code}")
 
         # 7. Locate outputs the pipeline wrote.
         report_pdf, assess_json = find_latest_outputs()

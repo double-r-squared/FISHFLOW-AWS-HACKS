@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480"
+     font-family="system-ui, -apple-system, 'Helvetica Neue', sans-serif">
+
+  <defs>
+    <marker id="parrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#7A8A9C"/>
+    </marker>
+    <linearGradient id="llm-stripe" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#B85C38" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#B85C38" stop-opacity="0.04"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="480" fill="#F5F1E8"/>
+
+  <!-- Title -->
+  <text x="600" y="45" text-anchor="middle" font-size="22" fill="#1F2E3D" font-style="italic">
+    The pipeline — six steps, two AI calls, one verdict
+  </text>
+  <text x="600" y="70" text-anchor="middle" font-size="12" fill="#7A8A9C" letter-spacing="0.1em">
+    DETERMINISTIC ENGINE · LLM NARRATES · LLM CAN'T OVERRIDE PASS/FAIL
+  </text>
+
+  <!-- ── Inputs (top) ────────────────────────────────────────────────── -->
+
+  <g>
+    <rect x="100" y="110" width="140" height="50" rx="6" fill="white" stroke="#1F2E3D" stroke-width="1.5"/>
+    <text x="170" y="132" text-anchor="middle" font-size="13" fill="#1F2E3D" font-weight="500">sketch.stl</text>
+    <text x="170" y="150" text-anchor="middle" font-size="10" fill="#7A8A9C">3D geometry</text>
+  </g>
+  <g>
+    <rect x="260" y="110" width="140" height="50" rx="6" fill="white" stroke="#1F2E3D" stroke-width="1.5"/>
+    <text x="330" y="132" text-anchor="middle" font-size="13" fill="#1F2E3D" font-weight="500">input.json</text>
+    <text x="330" y="150" text-anchor="middle" font-size="10" fill="#7A8A9C">flow + species params</text>
+  </g>
+
+  <!-- ── Six pipeline steps (middle row) ────────────────────────────── -->
+
+  <!-- Helper: each step uses common widths and a small "LLM" badge if applicable -->
+
+  <!-- 1. Translate (LLM) -->
+  <g>
+    <rect x="40" y="230" width="150" height="100" rx="8" fill="url(#llm-stripe)" stroke="#B85C38" stroke-width="1.8"/>
+    <text x="115" y="252" text-anchor="middle" font-size="13" fill="#B85C38" font-weight="700" letter-spacing="0.08em">1. TRANSLATE</text>
+    <text x="115" y="277" text-anchor="middle" font-size="11" fill="#1F2E3D">Sonnet 4.5</text>
+    <text x="115" y="293" text-anchor="middle" font-size="10" fill="#7A8A9C">params → OF case</text>
+    <text x="115" y="312" text-anchor="middle" font-size="10" fill="#7A8A9C">value_check verifies</text>
+    <text x="115" y="345" text-anchor="middle" font-size="10" fill="#B85C38" font-style="italic">~28 s</text>
+  </g>
+
+  <line x1="190" y1="280" x2="218" y2="280" stroke="#7A8A9C" stroke-width="1.5" marker-end="url(#parrow)"/>
+
+  <!-- 2. Mesh -->
+  <g>
+    <rect x="220" y="230" width="150" height="100" rx="8" fill="white" stroke="#1F2E3D" stroke-width="1.5"/>
+    <text x="295" y="252" text-anchor="middle" font-size="13" fill="#1F2E3D" font-weight="700" letter-spacing="0.08em">2. MESH</text>
+    <text x="295" y="277" text-anchor="middle" font-size="11" fill="#1F2E3D">BYOM + OpenFOAM</text>
+    <text x="295" y="293" text-anchor="middle" font-size="10" fill="#7A8A9C">blockMesh +</text>
+    <text x="295" y="306" text-anchor="middle" font-size="10" fill="#7A8A9C">snappyHexMesh</text>
+    <text x="295" y="345" text-anchor="middle" font-size="10" fill="#7A8A9C" font-style="italic">~25 s</text>
+  </g>
+
+  <line x1="370" y1="280" x2="398" y2="280" stroke="#7A8A9C" stroke-width="1.5" marker-end="url(#parrow)"/>
+
+  <!-- 3. Solve -->
+  <g>
+    <rect x="400" y="230" width="150" height="100" rx="8" fill="white" stroke="#1F2E3D" stroke-width="1.5"/>
+    <text x="475" y="252" text-anchor="middle" font-size="13" fill="#1F2E3D" font-weight="700" letter-spacing="0.08em">3. SOLVE</text>
+    <text x="475" y="277" text-anchor="middle" font-size="11" fill="#1F2E3D">foamRun</text>
+    <text x="475" y="293" text-anchor="middle" font-size="10" fill="#7A8A9C">incompressibleFluid</text>
+    <text x="475" y="306" text-anchor="middle" font-size="10" fill="#7A8A9C">RANS k-ω SST</text>
+    <text x="475" y="345" text-anchor="middle" font-size="10" fill="#7A8A9C" font-style="italic">~22 s</text>
+  </g>
+
+  <line x1="550" y1="280" x2="578" y2="280" stroke="#7A8A9C" stroke-width="1.5" marker-end="url(#parrow)"/>
+
+  <!-- 4. Render -->
+  <g>
+    <rect x="580" y="230" width="150" height="100" rx="8" fill="white" stroke="#1F2E3D" stroke-width="1.5"/>
+    <text x="655" y="252" text-anchor="middle" font-size="13" fill="#1F2E3D" font-weight="700" letter-spacing="0.08em">4. RENDER</text>
+    <text x="655" y="277" text-anchor="middle" font-size="11" fill="#1F2E3D">foamToVTK +</text>
+    <text x="655" y="293" text-anchor="middle" font-size="11" fill="#1F2E3D">matplotlib</text>
+    <text x="655" y="309" text-anchor="middle" font-size="10" fill="#7A8A9C">10 plate PNGs</text>
+    <text x="655" y="345" text-anchor="middle" font-size="10" fill="#7A8A9C" font-style="italic">~14 s</text>
+  </g>
+
+  <line x1="730" y1="280" x2="758" y2="280" stroke="#7A8A9C" stroke-width="1.5" marker-end="url(#parrow)"/>
+
+  <!-- 5. Assess (LLM) -->
+  <g>
+    <rect x="760" y="230" width="150" height="100" rx="8" fill="url(#llm-stripe)" stroke="#B85C38" stroke-width="1.8"/>
+    <text x="835" y="252" text-anchor="middle" font-size="13" fill="#B85C38" font-weight="700" letter-spacing="0.08em">5. ASSESS</text>
+    <text x="835" y="277" text-anchor="middle" font-size="11" fill="#1F2E3D">Sonnet 4.5</text>
+    <text x="835" y="293" text-anchor="middle" font-size="10" fill="#7A8A9C">extract metrics +</text>
+    <text x="835" y="306" text-anchor="middle" font-size="10" fill="#7A8A9C">verdict_engine +</text>
+    <text x="835" y="319" text-anchor="middle" font-size="10" fill="#7A8A9C">LLM narrates</text>
+    <text x="835" y="345" text-anchor="middle" font-size="10" fill="#B85C38" font-style="italic">~21 s</text>
+  </g>
+
+  <line x1="910" y1="280" x2="938" y2="280" stroke="#7A8A9C" stroke-width="1.5" marker-end="url(#parrow)"/>
+
+  <!-- 6. Report -->
+  <g>
+    <rect x="940" y="230" width="150" height="100" rx="8" fill="white" stroke="#1F2E3D" stroke-width="1.5"/>
+    <text x="1015" y="252" text-anchor="middle" font-size="13" fill="#1F2E3D" font-weight="700" letter-spacing="0.08em">6. REPORT</text>
+    <text x="1015" y="277" text-anchor="middle" font-size="11" fill="#1F2E3D">Jinja → WeasyPrint</text>
+    <text x="1015" y="293" text-anchor="middle" font-size="10" fill="#7A8A9C">PDF + plates +</text>
+    <text x="1015" y="306" text-anchor="middle" font-size="10" fill="#7A8A9C">driver table</text>
+    <text x="1015" y="345" text-anchor="middle" font-size="10" fill="#7A8A9C" font-style="italic">~7 s</text>
+  </g>
+
+  <!-- Input arrows down to step 1 -->
+  <path d="M 170 160 L 170 200 L 115 200 L 115 228" stroke="#7A8A9C" stroke-width="1.5" fill="none" marker-end="url(#parrow)"/>
+  <path d="M 330 160 L 330 200 L 115 200" stroke="#7A8A9C" stroke-width="1.5" fill="none"/>
+
+  <!-- ── Outputs (right of step 6, going right) ────────────────────── -->
+
+  <line x1="1090" y1="280" x2="1115" y2="280" stroke="#7A8A9C" stroke-width="1.5"/>
+
+  <!-- Output: report.pdf -->
+  <g>
+    <rect x="950" y="395" width="140" height="50" rx="6" fill="white" stroke="#1F2E3D" stroke-width="1.5"/>
+    <text x="1020" y="417" text-anchor="middle" font-size="13" fill="#1F2E3D" font-weight="500">report.pdf</text>
+    <text x="1020" y="435" text-anchor="middle" font-size="10" fill="#7A8A9C">regulator-grade</text>
+  </g>
+  <g>
+    <rect x="790" y="395" width="140" height="50" rx="6" fill="white" stroke="#1F2E3D" stroke-width="1.5"/>
+    <text x="860" y="417" text-anchor="middle" font-size="13" fill="#1F2E3D" font-weight="500">assess.json</text>
+    <text x="860" y="435" text-anchor="middle" font-size="10" fill="#7A8A9C">structured verdict</text>
+  </g>
+
+  <!-- Step 6 outputs to bottom-right -->
+  <path d="M 1015 330 L 1015 360 L 1020 360 L 1020 393" stroke="#7A8A9C" stroke-width="1.5" fill="none" marker-end="url(#parrow)"/>
+  <path d="M 950 360 L 860 360 L 860 393" stroke="#7A8A9C" stroke-width="1.5" fill="none" marker-end="url(#parrow)"/>
+
+  <!-- ── Footer: LLM-vs-deterministic note ──────────────────────────── -->
+
+  <g font-size="11">
+    <rect x="40" y="395" width="14" height="14" rx="2" fill="url(#llm-stripe)" stroke="#B85C38" stroke-width="1.5"/>
+    <text x="62" y="406" fill="#1F2E3D">LLM-driven (prose narration; can't override engine)</text>
+
+    <rect x="40" y="418" width="14" height="14" rx="2" fill="white" stroke="#1F2E3D" stroke-width="1.5"/>
+    <text x="62" y="429" fill="#1F2E3D">Deterministic (math, CFD, rule engine — same input → same output)</text>
+
+    <text x="40" y="461" fill="#7A8A9C" font-style="italic">
+      Total wall-clock ~2 min per run · Cost ~$0.20 (mostly LLM tokens) · Verdict engine has 350+ pytests
+    </text>
+  </g>
+
+</svg>
