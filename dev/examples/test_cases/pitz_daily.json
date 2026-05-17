@@ -1,0 +1,12 @@
+{
+  "_comment": "Geometry parameters matched to the pitz_daily_step mesh \u2014 small lab-scale backward-facing step. Discharge picked to give inlet velocity ~10 m/s (the original Pitz & Daily 1983 design point). Verdict from Biology agent should be SKEPTICAL \u2014 this is not a fish ladder. Used to validate that our pipeline (especially vorticity/Q metrics) produces meaningful values on a benchmarked recirculation geometry.",
+  "user_parameters": {
+    "water_depth_m": 0.001,
+    "discharge_cms": 0.000508,
+    "biological_pool_count": 1
+  },
+  "design_question": "VALIDATION CASE \u2014 backward-facing step. Does the pipeline produce real recirculation metrics (vorticity > 0, Q-criterion identifying the recirc zone)? The fish-passage verdict here is meaningless; the value of this run is checking that our CFD post-processing actually catches the recirculation that everyone knows exists behind a backward-facing step.",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "juvenile"
+}

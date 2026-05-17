@@ -1,0 +1,12 @@
+{
+  "_comment": "Hand-authored by template author (subtask 47, 2026-05-15). The vertical_slot template's bundled mesh is a hardcoded 3x3 m blockMesh with NO interior slot geometry — this is the MVP rectangular pool used as a control case, not a real ladder. Downstream rules that key on slot width (outlet_attraction) route to UNASSESSED for this template. BYOM cases overlay this template with a real STL + their own emitted geometric_descriptors.json; smoke_test.sh's mesh step copies that file alongside the OpenFOAM dicts.",
+  "slots": [],
+  "chamber_bbox": [0.0, 3.0, 0.0, 3.0],
+  "chamber_length_m": 3.0,
+  "chamber_width_m": 3.0,
+  "channel_midline_y": 1.5,
+  "measurement_confidence": "high",
+  "confidence_notes": [
+    "MVP rectangular pool — no slot geometry. outlet_attraction rule routes to UNASSESSED for this template; compute_derived_values requires an explicit user_parameters.mixing_length_m override when slots == []."
+  ]
+}

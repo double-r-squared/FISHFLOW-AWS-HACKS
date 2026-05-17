@@ -1,0 +1,13 @@
+{
+  "_comment": "SAD PATH: very low discharge (Q=0.05 m\u00b3/s) \u2014 inlet velocity \u2248 0.033 m/s, far below adult attraction_flow_min (1.2 m/s). Adults won't find/enter this fishway. Expected verdict: not_fish_friendly on attraction-flow check.",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.05,
+    "slope_pct": 0.0,
+    "biological_pool_count": 1
+  },
+  "design_question": "Will adult Chinook find and enter this fishway entrance with such low flow?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "adult"
+}

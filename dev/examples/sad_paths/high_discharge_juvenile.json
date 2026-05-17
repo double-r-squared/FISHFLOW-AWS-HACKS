@@ -1,0 +1,13 @@
+{
+  "_comment": "SAD PATH: 8x normal discharge for juvenile Chinook. Inlet velocity \u2248 1.33 m/s \u2014 well above sustained_swim_max (0.46) and approaching design_max_in_slot (1.5). Expected verdict: not_fish_friendly.",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 2.0,
+    "slope_pct": 0.0,
+    "biological_pool_count": 1
+  },
+  "design_question": "Will juvenile Chinook be able to swim through this high-discharge pool?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "juvenile"
+}

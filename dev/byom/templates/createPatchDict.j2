@@ -1,0 +1,89 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      createPatchDict;
+}
+
+// BYOM v4 chamber-mode post-snap patch reassignment (subtask 38).
+//
+// After the v4 chain (snap → subsetMesh middle-layer → collapse_to_slab),
+// patches are:
+//   - chamber_surface : combined STL-fitted wall patch (from snap)
+//   - oldInternalFaces : top + bottom faces of the kept z-layer
+//                         (created by subsetMesh when middle-layer cells
+//                          were extracted from the surrounding 3D mesh)
+//   - inlet_box / outlet_box / box_walls : leftover scaffolding from the
+//                         original blockMesh (typically empty after snap
+//                         removed coincident faces)
+//
+// `topoSet -dict system/topoSetDict` builds `inlet_faces` and
+// `outlet_faces` from `chamber_surface` based on centroid x. This dict
+// then:
+//
+//   1. constructs `inlet` from inlet_faces (moves those faces out of
+//      chamber_surface),
+//   2. constructs `outlet` from outlet_faces (same),
+//   3. constructs `walls` from the chamber_surface REMAINDER,
+//   4. constructs `frontAndBack` from the oldInternalFaces patch
+//      (consolidates the two-half subsetMesh artifact). The pipeline
+//      runner then restamps frontAndBack from `wall` → `empty` for the
+//      2D-depth-averaged solver convention.
+//
+// Order matters — createPatch processes the patches list top-to-bottom
+// and faces moved into earlier patches don't appear in later ones.
+
+pointSync false;
+
+patches
+(
+    {
+        name inlet;
+        patchInfo
+        {
+            type patch;
+        }
+        constructFrom set;
+        set inlet_faces;
+    }
+    {
+        name outlet;
+        patchInfo
+        {
+            type patch;
+        }
+        constructFrom set;
+        set outlet_faces;
+    }
+    {
+        // Walls = chamber_surface minus the inlet / outlet end caps.
+        // Built from the `walls_faces` set produced by topoSet so all three
+        // patches use disjoint set-based construction — OF12 createPatch
+        // processes patch definitions simultaneously, and a `constructFrom
+        // patches (chamber_surface)` for walls would absorb the inlet /
+        // outlet faces and zero them out.
+        name walls;
+        patchInfo
+        {
+            type wall;
+        }
+        constructFrom set;
+        set walls_faces;
+    }
+    {
+        // frontAndBack = the former-internal faces exposed at the top and
+        // bottom of the subsetMesh middle-layer slab. Type `wall` is a
+        // placeholder so blockMesh-level conventions hold; the pipeline
+        // runner immediately restamps this to `empty` for the
+        // 2D-depth-averaged solver (see restamp_patch in
+        // fishflow/openfoam/).
+        name frontAndBack;
+        patchInfo
+        {
+            type wall;
+        }
+        constructFrom set;
+        set frontAndBack_faces;
+    }
+);

@@ -1,0 +1,37 @@
+{
+  "species": "warner_sucker",
+  "scientific_name": "Catostomus warnerensis",
+  "life_stage": "adult",
+  "_scaffold_state": true,
+  "size_assumptions": {
+    "total_length_mm": {
+      "typical": 250,
+      "min": 150,
+      "max": 400
+    },
+    "weight_kg": {
+      "typical": 0.15,
+      "min": 0.05,
+      "max": 0.5
+    },
+    "notes": "Small-bodied PNW native sucker (Catostomidae). ESA-listed (Threatened). Lake / stream resident, Warner Basin endemic. Out of FishFlow's vertical-slot MVP scope; passage typically via nature-based design."
+  },
+  "version": "0.1-DRAFT",
+  "review_status": "MULTI-SPECIES-SCAFFOLD (2026-05-15) \u2014 Warner Sucker populated from USFWS-2024 Table 1 (citing Scheerer and Clements 2013).",
+  "velocity_thresholds_mps": {
+    "sustained_swim_max": {
+      "value": 0.37,
+      "units": "m/s",
+      "description": "Adult Warner Sucker prolonged swim speed. USFWS-2024 Table 1 (citing Scheerer and Clements 2013): 0.37 m/s.",
+      "source": "USFWS-2024 Table 1 (citing Scheerer and Clements 2013)",
+      "confidence": "medium"
+    },
+    "burst_swim_max": {
+      "value": 0.46,
+      "units": "m/s",
+      "description": "Adult Warner Sucker burst swim speed. USFWS-2024 Table 1: 0.46 m/s.",
+      "source": "USFWS-2024 Table 1 (citing Scheerer and Clements 2013)",
+      "confidence": "medium"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "_comment": "REPLAY of the prior single-pool baffled run with parameters corrected to match the actual mesh (pool_width=2.5, NOT the 1.5 from sample_input.json). Purpose: establish a clean apples-to-apples baseline for the two-pool comparison after we discovered sample_input.json was being applied to a 2.5-m-wide mesh, producing inflated inlet velocity and distorted physics. Same discharge (0.25 m\u00b3/s), same juvenile chinook, same vertical_slot_baffled_3x2.5 mesh \u2014 only pool_width is corrected.",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.25,
+    "slope_pct": 0.0,
+    "biological_pool_count": 1
+  },
+  "design_question": "Does the single-pool baffled configuration (with corrected parameters) produce a different verdict than the two-pool extension at the same per-pool conditions?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "juvenile"
+}

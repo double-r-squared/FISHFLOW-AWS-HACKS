@@ -1,0 +1,13 @@
+{
+  "_comment": "PASSING TEST: chamfered two-pool baffled corridor, juvenile chinook, discharge 0.25 m\u00b3/s, slope 0%. Baseline scenario for the 2-pool chamfered geometry. Companion sloped/adult scenarios queued separately.",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.25,
+    "slope_pct": 0.0,
+    "biological_pool_count": 2
+  },
+  "design_question": "Does extending the chamfered staggered baffle pair to two pools materially change the per-pool passage assessment vs the single-pool chamfered case?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "juvenile"
+}

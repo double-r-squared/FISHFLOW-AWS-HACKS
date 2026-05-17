@@ -1,0 +1,35 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      k;
+}
+
+// Turbulent kinetic energy — estimated at 5% turbulence intensity, U=0.5 m/s
+// k = 1.5 * (U * I)^2 = 1.5 * (0.5 * 0.05)^2 ≈ 9.4e-4
+dimensions      [0 2 -2 0 0 0 0];
+
+internalField   uniform 9.4e-04;
+
+boundaryField
+{
+    inlet
+    {
+        type        fixedValue;
+        value       uniform 9.4e-04;
+    }
+    outlet
+    {
+        type        zeroGradient;
+    }
+    walls
+    {
+        type        kqRWallFunction;
+        value       uniform 9.4e-04;
+    }
+    frontAndBack
+    {
+        type        empty;
+    }
+}

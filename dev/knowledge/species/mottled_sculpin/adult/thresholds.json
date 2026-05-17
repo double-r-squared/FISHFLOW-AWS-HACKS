@@ -1,0 +1,37 @@
+{
+  "species": "mottled_sculpin",
+  "scientific_name": "Cottus bairdii",
+  "life_stage": "adult",
+  "_scaffold_state": true,
+  "size_assumptions": {
+    "total_length_mm": {
+      "typical": 85,
+      "min": 50,
+      "max": 130
+    },
+    "weight_kg": {
+      "typical": 0.008,
+      "min": 0.002,
+      "max": 0.025
+    },
+    "notes": "Small-bodied PNW native sculpin (Cottidae). Benthic / demersal; uses substrate cover. Out of FishFlow's vertical-slot MVP scope."
+  },
+  "version": "0.1-DRAFT",
+  "review_status": "MULTI-SPECIES-SCAFFOLD (2026-05-15) \u2014 Mottled Sculpin populated from USFWS-2024 Table 1 (citing Aedo et al. 2009).",
+  "velocity_thresholds_mps": {
+    "sustained_swim_max": {
+      "value": 0.51,
+      "units": "m/s",
+      "description": "Adult Mottled Sculpin prolonged swim speed. USFWS-2024 Table 1 (citing Aedo et al. 2009): 0.51 m/s.",
+      "source": "USFWS-2024 Table 1 (citing Aedo et al. 2009)",
+      "confidence": "medium"
+    },
+    "burst_swim_max": {
+      "value": 1.18,
+      "units": "m/s",
+      "description": "Adult Mottled Sculpin burst swim speed. USFWS-2024 Table 1: 1.18 m/s.",
+      "source": "USFWS-2024 Table 1 (citing Aedo et al. 2009)",
+      "confidence": "medium"
+    }
+  }
+}

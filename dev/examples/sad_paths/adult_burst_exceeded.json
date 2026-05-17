@@ -1,0 +1,13 @@
+{
+  "_comment": "SAD PATH: adult Chinook with very high discharge. Inlet velocity \u2248 1.67 m/s, but adult thresholds are higher than juvenile. Tests adult-specific verdict logic and life-stage namespace switch. Expected verdict: marginal or not_fish_friendly depending on how the agent weighs sustained vs Ucrit.",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 2.5,
+    "slope_pct": 0.0,
+    "biological_pool_count": 1
+  },
+  "design_question": "Adult Chinook returning upstream \u2014 can they sustain swimming through this high-flow slot?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "adult"
+}

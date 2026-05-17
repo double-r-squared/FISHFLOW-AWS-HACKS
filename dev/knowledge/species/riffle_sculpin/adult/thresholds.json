@@ -1,0 +1,54 @@
+{
+  "species": "riffle_sculpin",
+  "scientific_name": "Cottus gulosus",
+  "life_stage": "adult",
+  "_scaffold_state": true,
+  "size_assumptions": {
+    "total_length_mm": {
+      "typical": 75,
+      "min": 50,
+      "max": 120
+    },
+    "weight_kg": {
+      "typical": 0.006,
+      "min": 0.002,
+      "max": 0.02
+    },
+    "notes": "Small-bodied PNW native sculpin (Cottidae). Benthic, riffle-dweller. Out of FishFlow's vertical-slot MVP scope."
+  },
+  "version": "0.1-DRAFT",
+  "review_status": "MULTI-SPECIES-SCAFFOLD (2026-05-15) \u2014 Riffle Sculpin populated from USFWS-2024 Table 1 (citing Matica 2020).",
+  "velocity_thresholds_mps": {
+    "sustained_swim_max": {
+      "value": 0.77,
+      "units": "m/s",
+      "description": "Adult Riffle Sculpin prolonged swim speed. USFWS-2024 Table 1 (citing Matica 2020): 0.77 m/s.",
+      "source": "USFWS-2024 Table 1 (citing Matica 2020)",
+      "confidence": "medium"
+    },
+    "burst_swim_max": {
+      "value": 0.77,
+      "units": "m/s",
+      "description": "Adult Riffle Sculpin burst swim speed. USFWS-2024 Table 1: 0.77 m/s. Note: identical to prolonged value \u2014 small-bodied benthic species don't show large burst/prolonged differentiation in available measurements.",
+      "source": "USFWS-2024 Table 1 (citing Matica 2020)",
+      "confidence": "medium"
+    }
+  },
+  "depth_thresholds_m": {
+    "min_swimming_depth": {
+      "value": 0.3,
+      "units": "m",
+      "description": "Adult Riffle Sculpin minimum flow depth. USFWS-2024 Table 1 (citing Matica 2020): 0.3 m.",
+      "source": "USFWS-2024 Table 1 (citing Matica 2020)",
+      "confidence": "medium"
+    },
+    "jump_height_max": {
+      "value": 0.0,
+      "units": "m",
+      "_proposed": true,
+      "description": "Adult Riffle Sculpin jump capability = 0 m (non-jumper). USFWS-2024 Table 1: 'Cited Jumping = N'.",
+      "source": "USFWS-2024 Table 1 (citing Matica 2020)",
+      "confidence": "high"
+    }
+  }
+}

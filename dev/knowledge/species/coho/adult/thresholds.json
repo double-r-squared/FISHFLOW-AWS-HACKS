@@ -1,0 +1,39 @@
+{
+  "species": "coho",
+  "scientific_name": "Oncorhynchus kisutch",
+  "life_stage": "adult",
+  "_scaffold_state": true,
+  "size_assumptions": {
+    "fork_length_mm": {
+      "typical": 700,
+      "min": 550,
+      "max": 850
+    },
+    "weight_kg": {
+      "typical": 5,
+      "min": 3,
+      "max": 12
+    },
+    "notes": "Adult coho salmon (silver salmon). Smaller than chinook but larger than sockeye."
+  },
+  "version": "0.1-DRAFT",
+  "review_status": "MULTI-SPECIES-SCAFFOLD (2026-05-15) - all rules carry placeholder values + _placeholder_note flags. Matica 2020 PDF reviewed (subtask multi-species follow-up, 2026-05-15): the paper is CALIFORNIA-FOCUSED (Central Valley species + Pacific Lamprey + Sturgeon + Chinook + Steelhead) and does NOT cover coho salmon, which is a PNW-only species without significant Central Valley populations. Bell-1991 Exhibit A is the remaining acquisition path (chart format; image-quality OCR in current locally-archived PDF).",
+  "velocity_thresholds_mps": {
+    "sustained_swim_max": {
+      "value": 1.65,
+      "units": "m/s",
+      "_placeholder_note": "TODO research: Coho prolonged swim speed not in locally-archived sources. Placeholder 1.65 m/s estimated by body-length linear scaling from chinook (2.0 m/s \u00d7 700/850 mm fork length).",
+      "description": "Adult coho prolonged swim speed (placeholder; body-length-scaled from chinook).",
+      "source": "engineering-convention (placeholder, body-length-scaled)",
+      "confidence": "low"
+    },
+    "burst_swim_max": {
+      "value": 5.5,
+      "units": "m/s",
+      "_placeholder_note": "TODO research: Coho burst swim not directly tabulated. Placeholder 5.5 m/s via body-length scaling from chinook 6.7 m/s \u00d7 700/850.",
+      "description": "Adult coho burst swim speed (placeholder).",
+      "source": "engineering-convention (placeholder, body-length-scaled)",
+      "confidence": "low"
+    }
+  }
+}

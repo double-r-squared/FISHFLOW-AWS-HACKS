@@ -1,0 +1,33 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetDict;
+}
+
+// BYOM v4 middle-z-layer cell selection (subtask 38).
+//
+// Selects all cells whose CENTER lies in the z-band
+// [{{ '%.6f' | format(z_slice_lo) }}, {{ '%.6f' | format(z_slice_hi) }}].
+// On the default 5-layer 3D mesh (z=[0, 0.125], 25 mm layer thickness),
+// this picks the middle layer (z-center 0.0625) — bounded by the planes
+// between cell layers 2 and 3.
+//
+// xy bounds are wide (±1e6) so the box is purely a z-band; the selection
+// is over the full xy footprint of the chamber.
+//
+// Used by `scripts/smoke_test.sh:step_mesh` immediately after
+// snappyHexMesh, before `subsetMesh middle_layer -overwrite` consumes the
+// resulting cellSet.
+
+actions
+(
+    {
+        name    middle_layer;
+        type    cellSet;
+        action  new;
+        source  boxToCell;
+        box     (-1e6 -1e6 {{ '%.6f' | format(z_slice_lo) }}) (1e6 1e6 {{ '%.6f' | format(z_slice_hi) }});
+    }
+);

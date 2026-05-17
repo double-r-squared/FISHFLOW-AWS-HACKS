@@ -1,0 +1,13 @@
+{
+  "_comment": "SAD PATH: water depth 0.10m is below juvenile min_swimming_depth (0.18). Should fail on depth check regardless of velocity. Expected verdict: not_fish_friendly.",
+  "user_parameters": {
+    "water_depth_m": 0.1,
+    "discharge_cms": 0.1,
+    "slope_pct": 0.0,
+    "biological_pool_count": 1
+  },
+  "design_question": "Can juvenile Chinook navigate a pool with this shallow water depth?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "juvenile"
+}

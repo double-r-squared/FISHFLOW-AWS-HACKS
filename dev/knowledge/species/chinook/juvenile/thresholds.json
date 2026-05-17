@@ -1,0 +1,106 @@
+{
+  "species": "chinook_salmon",
+  "scientific_name": "Oncorhynchus tshawytscha",
+  "life_stage": "juvenile",
+  "size_assumptions": {
+    "fork_length_mm": {"typical": 75, "min": 40, "max": 150},
+    "notes": "Covers fry through smolt. Migration begins at ~80mm typical."
+  },
+  "version": "0.2-DRAFT",
+  "review_status": "PARTIAL-NMFS-2023 (2026-05-04) — verified thresholds cite NMFS-2023 §X.Y p.N; engineering-convention thresholds documented in source_note fields, pending fisheries biologist review.",
+
+  "velocity_thresholds_mps": {
+    "sustained_swim_max": {
+      "value": 0.76,
+      "units": "m/s",
+      "description": "Juvenile Chinook prolonged swim speed (Beamish prolonged = 20 s to 200 min). Matica 2020 Table 1 / USFWS-2024 direct value for juvenile chinook: 0.76 m/s. Corroborated by Bell-1991 §6 Exhibit B p.6.4 juvenile sockeye 5\" sustained 1.5-2.0 ft/s (= 0.46-0.61 m/s; the prior FishFlow value 0.46 m/s sat at Bell's lower-end; Matica's 0.76 m/s direct juvenile-chinook value is 25% above Bell's sockeye-extrapolated upper-end).",
+      "_pipeline_summary": "Juvenile chinook prolonged swim ceiling = 0.76 m/s (Matica 2020 / USFWS-2024 primary; Bell-1991 §6 Exhibit B juvenile-salmonid chart corroborating).",
+      "source": "Matica-2020 Table 1 + USFWS-2024 Table 1 + Bell-1991 §6 Exhibit B p.6.4 (corroborating)",
+      "source_note": "**Updated 2026-05-15 per 'most recent source' policy**: value REVISED from 0.46 m/s to **0.76 m/s**; primary source moved from Bell-1991 §6 Exhibit B p.6.4 (juvenile sockeye/coho extrapolation — juvenile chinook NOT directly charted in Bell Exhibit B) to **Matica-2020 Table 1** (direct juvenile chinook row). **Bell-1991 PRESERVED as corroborating source** — Bell's juvenile sockeye 5\" data (1.5-2.0 ft/s = 0.46-0.61 m/s) provides a related-species reference compilation; Matica's direct juvenile-chinook measurement extends 25% above Bell's sockeye-extrapolated upper-end. NMFS-2023 doesn't have a juvenile-chinook prolonged-swim table; per the policy hierarchy (NMFS-2023 primary if available → else most-recent peer-reviewed biology), Matica-2020 becomes primary while Bell-1991 stays as corroborating evidence. The 65% increase reflects direct-measurement vs extrapolation. Subtask 23's Bell-1991 attribution preserved in git history.",
+      "confidence": "medium"
+    },
+    "burst_swim_max": {
+      "value": 1.52,
+      "units": "m/s",
+      "description": "Juvenile Chinook burst swim speed (Beamish burst = <20 s). Matica 2020 Table 1 / USFWS-2024 direct value for juvenile chinook: 1.52 m/s. Corroborated by Bell-1991 §6 Exhibit B p.6.4 juvenile-salmonid chart upper bound 5 ft/s (= 1.52 m/s; direct agreement on the cap).",
+      "_pipeline_summary": "Juvenile chinook burst swim ceiling = 1.52 m/s (Matica 2020 / USFWS-2024 primary; Bell-1991 §6 Exhibit B juvenile-salmonid chart upper bound 5 ft/s direct agreement).",
+      "source": "Matica-2020 Table 1 + USFWS-2024 Table 1 + Bell-1991 §6 Exhibit B p.6.4 (corroborating)",
+      "source_note": "**Updated 2026-05-15 per 'most recent source' policy**: value REVISED from 2.13 m/s (Bell-1991 §6 Exhibit B p.6.4 FishFlow-author upward extrapolation beyond Bell's 5 ft/s chart cap) to **1.52 m/s** (Matica 2020 Table 1 juvenile chinook row direct value). Primary source moved from Bell-1991 to **Matica-2020**. **Bell-1991 PRESERVED as corroborating source** — Bell's juvenile-salmonid chart caps at 5 ft/s = 1.52 m/s for the sizes shown; the prior 2.13 m/s FishFlow value was an upward extrapolation BEYOND Bell's cap. Matica's direct juvenile-chinook value aligns precisely with Bell's chart cap (1.52 m/s = 5 ft/s) — two-source agreement at the documented upper bound. NMFS-2023 doesn't have a juvenile-chinook burst table; per the policy hierarchy, Matica-2020 becomes primary while Bell-1991 stays as corroborating evidence. The 29% decrease TIGHTENS the rule (chambers with peak velocities above 1.52 m/s now fail where they previously passed up to 2.13). Subtask 23's Bell-1991 attribution preserved in git history.",
+      "confidence": "medium"
+    },
+    "design_max_in_slot": {
+      "value": 1.5,
+      "units": "m/s",
+      "description": "Recommended maximum velocity in the slot of a vertical-slot ladder for juvenile Chinook passage. Conservative — set at ~13% below the NMFS-2023 §5.10.3.3 nature-like-fishways drop-derived velocity of 1.73 m/s (Torricelli on 0.5 ft drop). Note: §5.10.3 is nature-like-fishways context; vertical-slot juvenile passage is not directly codified by NMFS, so this is best-available conservative interpretation.",
+      "source": "NMFS-2023 §5.10.3.3 p.85 (derived; 13% conservative margin below 1.73 m/s)",
+      "confidence": "medium"
+    }
+  },
+
+  "turbulence_thresholds": {
+    "tke_disorienting_max": {
+      "value": 0.05,
+      "units": "m^2/s^2",
+      "description": "Turbulent kinetic energy above which juvenile salmonids show disorientation behavior. Sustained exposure should be avoided in passage paths.",
+      "_pipeline_summary": "Juvenile TKE-disorientation ceiling. Sustained exposure above this should be avoided in passage paths.",
+      "source": "engineering-convention",
+      "source_note": "Subtask 23 (2026-05-07): source RECLASSIFIED from Lacey-2012 to engineering-convention, parallel to the adult tke_tolerable_max reclassification (subtask 23 also) and subtask 20's vorticity finding. Lacey-2012 (now locally read at `knowledge/species/general/2011Lacey_etal..pdf`) is a framework / synthesis paper introducing the IPOS taxonomy; it does NOT codify a juvenile chinook TKE-disorientation value. The likely real underlying experimental source is Smith-2005 / Smith-2006 (rainbow trout TKE response, cited by Lacey-2012); not locally available. The 0.05 m²/s² value is FishFlow-author engineering-convention synthesis. The 4× adult/juvenile ratio (adult tke_tolerable_max = 0.20 m²/s²) is consistent with sub-linear body-length scaling (mass^0.5 for 850/75 mm fork lengths gives ~3.4× ratio) — see `knowledge/species/general/physiology_principles.md` §1 (Body-length scaling laws). Confidence: low-medium — preserved. Pending future biology-specialist subtask to obtain Smith-2005/2006 and verify or reclassify.",
+      "confidence": "low-medium"
+    },
+    "vorticity_threshold_per_s": {
+      "value": 10.0,
+      "units": "1/s",
+      "description": "Vorticity magnitude (s⁻¹) above which juvenile navigation is impaired. Engine consumes this as a `vfat:10.0` rule — fails when more than `vfat_max_fraction` (default 10%) of cells exceed the threshold. Anchored to Webb-Cotel-2010's peer-reviewed reference vorticity for fish stability loss (10 s⁻¹ at the destabilizing eddy-size condition R = 0.25L–0.5L). The body-length-relative eddy-size criterion does the species-scaling on eddy SIZE; the vorticity threshold itself is the destabilizing-condition reference per interpretation (a) of the Webb-Cotel framework. **Juvenile chinook (FL 7.5 cm typical) is near-size to Webb-Cotel-2010's reference fish (10 cm)** — the small body-length extrapolation makes interpretation (a) particularly defensible for juveniles.",
+      "_pipeline_summary": "Juvenile vorticity-disorientation threshold. Engine fails the rule when >10% of cells exceed this magnitude (vfat shape). Anchored to Webb-Cotel-2010 reference stability-loss vorticity of 10 s⁻¹.",
+      "source": "Webb-Cotel-2010",
+      "source_note": "Subtask 52 (2026-05-14): threshold value REVISED from 5.0 to 10.0 s⁻¹; source REATTRIBUTED from `engineering-convention` (subtask 23's coordinated reclassification parallel to subtask 20's adult vorticity finding) to **Webb-Cotel-2010**. Same Webb-Cotel-2010 anchor as the adult rule; the verbatim quotes (10 s⁻¹ reference at R = 5 cm for a 10 cm reference fish; destabilizing eddy-size range R ∈ [0.25L, 0.5L]) are documented in full in the adult `vorticity_threshold_per_s.source_note` to avoid duplicating ~700 words across the two files.\n\n**Interpretation chosen (a) — value transfers across body size via the body-length-relative eddy-size criterion.** Under interpretation (a) the vorticity threshold applies uniformly across body sizes when the eddy-size criterion is met. For juvenile chinook (FL 7.5 cm typical) the destabilizing eddy radius is R ∈ [1.9 cm, 3.75 cm]; the vorticity threshold is 10 s⁻¹.\n\n**The juvenile rule has a STRONGER empirical anchor than the adult rule under interpretation (a)**: Webb-Cotel-2010's reference fish is 10 cm total length, near-identical to juvenile chinook's typical 7.5 cm fork length. The body-length extrapolation is small (< 25%) — much smaller than the 8.5× extrapolation needed for adult chinook (FL 85 cm). The size-scaling ambiguity that motivates the Question for Nate in `docs/threshold_source_audit_adult_chinook_2026-05-14.md` Subtask 52 section applies primarily to the adult rule; for juveniles, interpretation (a) is the cleanest defensible read.\n\n**What was preserved across the subtask 20 → 23 → 50 → 52 chain** (juvenile-side):\n- Subtask 23 (2026-05-07) reclassified source from Lacey-2012 (over-claim) to engineering-convention; preserved 5.0 s⁻¹ literal as 'FishFlow-author engineering-convention synthesis paralleling the adult 8.0 s⁻¹ reasoning.'\n- Subtask 50 (2026-05-14) audited adult chinook only; juvenile vorticity wasn't in subtask 50's priority table but inherited the same 'no peer-reviewed anchor' status.\n- Subtask 52 (2026-05-14, same date as 50) **closes the juvenile audit gap as a coordinated update** parallel to adult.\n\nConfidence: medium — same Webb-Cotel-2010 anchor as adult; cleaner extrapolation (10 cm reference → 7.5 cm juvenile chinook is < 25% body-length difference) gives more defensible footing. The biology-physics framework (R = 0.5L destabilizing condition + vorticity ≥ 10 s⁻¹) holds for juvenile-class fish with minimal size-scaling assumption — the Webb-Cotel reference case literally IS a juvenile-sized fish.",
+      "confidence": "medium"
+    }
+  },
+
+  "shear_thresholds": {
+    "shear_strain_rate_injury": {
+      "value": 500,
+      "units": "1/s",
+      "description": "Strain rate above which juvenile salmonids experience injury (scale loss, internal damage). Conservative threshold for repeated exposure.",
+      "source": "Neitzel-2004",
+      "confidence": "medium",
+      "_placeholder_note": "TODO REMOVE: Shear strain rate magnitude is not yet computed (no built-in OpenFOAM 12 function object; would require a coded function object or post-extraction via PyVista). The Biology agent should NOT cite this threshold or invent shear values. Remove when fishflow/metrics/extractor.py computes mag(symm(grad(U))) from velocity gradients."
+    },
+    "shear_strain_rate_avoidance": {
+      "value": 200,
+      "units": "1/s",
+      "description": "Strain rate above which fish actively avoid the region. Useful for assessing whether a path is voluntarily passable.",
+      "source": "Neitzel-2004",
+      "confidence": "low",
+      "_placeholder_note": "TODO REMOVE: Same as shear_strain_rate_injury — strain rate not yet computed. Do not cite or invent values."
+    }
+  },
+
+  "depth_thresholds_m": {
+    "min_swimming_depth": {
+      "value": 0.30,
+      "units": "m",
+      "description": "Juvenile Chinook minimum flow depth. Matica 2020 Table 1 / USFWS-2024 direct value for juvenile chinook: 0.30 m. (WDFW Stream Crossing Design Guidelines 2013 is the related state-level regulatory standard; not locally archived but a complementary backup reference for the same value class.)",
+      "_pipeline_summary": "Juvenile chinook min flow depth = 0.30 m (Matica 2020 / USFWS-2024 primary; WDFW-2013 backup reference).",
+      "source": "Matica-2020 Table 1 + USFWS-2024 Table 1",
+      "source_note": "**Updated 2026-05-15 per 'most recent source' policy**: value REVISED from 0.18 m (engineering-convention; ~7-inch heuristic from older salmonid passage practice) to **0.30 m** (Matica 2020 Table 1 juvenile chinook row direct value); USFWS-2024 Table 1 adopts the same value for federal regulatory practice. NMFS-2023 doesn't directly codify a juvenile-chinook swim-depth criterion (verified at subtask 50 audit time); §5.2.2.6 codifies entrance depth ≥ 6 ft for adult fishway dimensions which is different scope. Per the policy hierarchy (NMFS-2023 primary if available → else most-recent peer-reviewed biology), Matica-2020 / USFWS-2024 are primary. WDFW Stream Crossing Design Guidelines 2013 (not locally archived) is the related state-level regulatory backup reference for juvenile salmonid swim-depth — flagged for future biology drafting subtask acquisition. The 67% increase reflects direct juvenile-chinook measurement vs general-salmonid heuristic.",
+      "confidence": "medium"
+    },
+    "jump_height_max": {
+      "value": 0.30,
+      "units": "m",
+      "_proposed": true,
+      "description": "Juvenile Chinook jump capability for 80-100 mm fry. Matica 2020 Table 1 (citing NMFS 2008): 0.30 m. _proposed: true — not engine-consumed (vertical-slot fishways don't require jumps; integration deferred).",
+      "_pipeline_summary": "Juvenile chinook (80-100 mm) jump capability = 0.30 m.",
+      "source": "Matica-2020 Table 1 (citing NMFS 2008)",
+      "confidence": "medium"
+    }
+  },
+
+  "verdict_rules": {
+    "fish_friendly": "All measured peak metrics in passage paths are below the 'design_max' / 'disorienting' / 'avoidance' thresholds with safety margin >=20%.",
+    "marginal": "One or more metrics within 20% of threshold OR brief excursions above threshold in <10% of passage path volume.",
+    "not_fish_friendly": "Sustained metrics above injury / burst-only thresholds in passage paths, OR recirculation zones large enough to trap fish (eddy diameter > 2x fish body length AND TKE > disorienting threshold)."
+  }
+}

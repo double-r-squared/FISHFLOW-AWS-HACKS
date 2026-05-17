@@ -1,0 +1,120 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      snappyHexMeshDict;
+}
+
+// BYOM-generated snappyHexMesh config. Single combined STL named
+// `baffles.stl` produces one wall-type patch named `baffles`. Snap-only
+// mode (refinementSurfaces level (0 0)) — bulk grid stays at the
+// blockMeshDict resolution; snappy moves cell vertices onto the STL
+// without subdividing.
+//
+// Multi-baffle topologies are out of scope for v1 (the spec defers them
+// to a future per-baffle decomposition pass); the user collapses their
+// geometry into one STL and accepts the combined `baffles` patch.
+
+castellatedMesh true;
+snap            true;
+addLayers       false;
+
+geometry
+{
+    baffles
+    {
+        type triSurfaceMesh;
+        file "baffles.stl";
+    }
+}
+
+castellatedMeshControls
+{
+    maxLocalCells       {{ max_local_cells }};
+    maxGlobalCells      {{ max_global_cells }};
+    minRefinementCells  10;
+    nCellsBetweenLevels 2;
+
+    features
+    (
+        { file "baffles.eMesh"; level 0; }
+    );
+
+    refinementSurfaces
+    {
+        baffles { level (0 0); patchInfo { type wall; } }
+    }
+
+    resolveFeatureAngle 30;
+
+    refinementRegions {}
+
+    // locationInMesh: a point inside the fluid domain but outside the
+    // STL geometry. Derived from the fluid-domain bbox centre offset
+    // slightly upstream so it lands in the inlet region — well clear of
+    // typical baffle placements (the user's STL spans the pool body).
+    locationInMesh ({{ '%.6f' | format(location_in_mesh_x) }} {{ '%.6f' | format(location_in_mesh_y) }} {{ '%.6f' | format(location_in_mesh_z) }});
+
+    allowFreeStandingZoneFaces true;
+}
+
+snapControls
+{
+    nSmoothPatch    3;
+    tolerance       2.0;
+    nSolveIter      30;
+    nRelaxIter      5;
+    nFeatureSnapIter 10;
+
+    implicitFeatureSnap   false;
+    explicitFeatureSnap   true;
+    multiRegionFeatureSnap false;
+}
+
+addLayersControls
+{
+    relativeSizes      true;
+    layers             {}
+    expansionRatio     1.0;
+    finalLayerThickness 0.3;
+    minThickness       0.1;
+    nGrow              0;
+    featureAngle       60;
+    nRelaxIter         3;
+    nSmoothSurfaceNormals 1;
+    nSmoothNormals     3;
+    nSmoothThickness   10;
+    maxFaceThicknessRatio 0.5;
+    maxThicknessToMedialRatio 0.3;
+    minMedianAxisAngle 90;
+    nBufferCellsNoExtrude 0;
+    nLayerIter         50;
+}
+
+meshQualityControls
+{
+    maxNonOrtho            65;
+    maxBoundarySkewness    20;
+    maxInternalSkewness    4;
+    maxConcave             80;
+    minVol                 1e-13;
+    minTetQuality          1e-15;
+    minArea                -1;
+    minTwist               0.02;
+    minDeterminant         0.001;
+    minFaceWeight          0.05;
+    minVolRatio            0.01;
+    minTriangleTwist       -1;
+    nSmoothScale           4;
+    errorReduction         0.75;
+}
+
+writeFlags
+(
+    scalarLevels
+    layerSets
+    layerFields
+);
+
+mergeTolerance 1e-6;

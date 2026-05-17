@@ -1,0 +1,96 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetDict;
+}
+
+// BYOM v2 chamber-mode topology selection.
+//
+// After snap, the chamber STL surface lives on the `chamber_surface` wall
+// patch. We split it into three disjoint face sets:
+//
+//   inlet_faces  = chamber_surface ∩ box(x ≈ x_min)
+//   outlet_faces = chamber_surface ∩ box(x ≈ x_max)
+//   walls_faces  = chamber_surface − inlet_faces − outlet_faces
+//
+// `createPatch -overwrite` then uses set-based construction on each to
+// build `inlet` / `outlet` / `walls` patches. The DISJOINT sets matter:
+// OF12 createPatch processes the three patch definitions simultaneously
+// and a face must belong to exactly one set; otherwise the patches/walls
+// merge step would overwrite inlet/outlet face assignments.
+//
+// Selection tolerance is half a cell width (≈ 0.5 / CELLS_PER_M ≈
+// {{ '%.4f' | format(selection_tol) }} m). The chamber pad of 2 mm is well within
+// this tolerance.
+
+actions
+(
+    // ── Inlet faces (x ≈ stl_xmin) ───────────────────────────────────────────
+    {
+        name    inlet_faces;
+        type    faceSet;
+        action  new;
+        source  boxToFace;
+        box     ({{ '%.6f' | format(inlet_box_xmin) }} {{ '%.6f' | format(inlet_box_ymin) }} {{ '%.6f' | format(inlet_box_zmin) }})
+                ({{ '%.6f' | format(inlet_box_xmax) }} {{ '%.6f' | format(inlet_box_ymax) }} {{ '%.6f' | format(inlet_box_zmax) }});
+    }
+    {
+        name    inlet_faces;
+        type    faceSet;
+        action  subset;
+        source  patchToFace;
+        patch   chamber_surface;
+    }
+    // ── Outlet faces (x ≈ stl_xmax) ──────────────────────────────────────────
+    {
+        name    outlet_faces;
+        type    faceSet;
+        action  new;
+        source  boxToFace;
+        box     ({{ '%.6f' | format(outlet_box_xmin) }} {{ '%.6f' | format(outlet_box_ymin) }} {{ '%.6f' | format(outlet_box_zmin) }})
+                ({{ '%.6f' | format(outlet_box_xmax) }} {{ '%.6f' | format(outlet_box_ymax) }} {{ '%.6f' | format(outlet_box_zmax) }});
+    }
+    {
+        name    outlet_faces;
+        type    faceSet;
+        action  subset;
+        source  patchToFace;
+        patch   chamber_surface;
+    }
+    // ── Walls faces = chamber_surface − inlet_faces − outlet_faces ───────────
+    {
+        name    walls_faces;
+        type    faceSet;
+        action  new;
+        source  patchToFace;
+        patch   chamber_surface;
+    }
+    {
+        name    walls_faces;
+        type    faceSet;
+        action  delete;
+        source  faceToFace;
+        set     inlet_faces;
+    }
+    {
+        name    walls_faces;
+        type    faceSet;
+        action  delete;
+        source  faceToFace;
+        set     outlet_faces;
+    }
+    // ── Subtask 38: frontAndBack faces = oldInternalFaces (created by ────────
+    // subsetMesh when the middle z-layer was extracted from the
+    // surrounding 3D mesh). Using `constructFrom set` in createPatchDict
+    // consumes oldInternalFaces cleanly (vs `constructFrom patches`
+    // which leaves a zero-sized source patch that trips patch_completer).
+    {
+        name    frontAndBack_faces;
+        type    faceSet;
+        action  new;
+        source  patchToFace;
+        patch   oldInternalFaces;
+    }
+);

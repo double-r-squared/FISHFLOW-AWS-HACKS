@@ -1,0 +1,42 @@
+{
+  "species": "pacific_lamprey",
+  "scientific_name": "Entosphenus tridentatus",
+  "life_stage": "juvenile",
+  "_scaffold_state": true,
+  "size_assumptions": {
+    "total_length_mm": {
+      "typical": 130,
+      "min": 107,
+      "max": 150
+    },
+    "weight_kg": {
+      "typical": 0.005,
+      "min": 0.002,
+      "max": 0.01
+    },
+    "notes": "Juvenile Pacific Lamprey size estimate based on USFWS-2024 line 1300-1304: Sutphin and Hueth (2010) tested 107-150 mm TL large larvae. Juvenile lamprey (post-larval, pre-metamorphosis) typically similar size. Pre-metamorphic larvae (ammocoetes) burrow in sediment; downstream migration occurs post-metamorphosis."
+  },
+  "version": "0.1-DRAFT",
+  "review_status": "MULTI-SPECIES-SCAFFOLD (2026-05-15) \u2014 juvenile lamprey passage requirements differ from adult: smaller size, primarily downstream migration, ammocoete burrowing behavior. Most rules carry `_placeholder_note`.",
+  "velocity_thresholds_mps": {
+    "burst_swim_max": {
+      "value": 0.75,
+      "units": "m/s",
+      "description": "Juvenile Pacific Lamprey burst swim speed. USFWS-2024 line 1299-1301: 'Burst swimming speeds increased with length from 107 to 150 mm TL and ranged from 0.33 to 0.75 m/s.' (Sutphin and Hueth 2010). Using upper bound (0.75 m/s) for typical juvenile.",
+      "_pipeline_summary": "Juvenile Pacific Lamprey burst swim ceiling = 0.75 m/s (Sutphin and Hueth 2010).",
+      "source": "USFWS-2024 line 1299-1301 (citing Sutphin and Hueth 2010)",
+      "source_note": "Subtask multi-species (2026-05-15): direct citation in USFWS-2024 prose; burst speed scales with body length (0.33 m/s at 107 mm TL, 0.75 m/s at 150 mm TL).",
+      "confidence": "medium"
+    }
+  },
+  "depth_thresholds_m": {
+    "min_swimming_depth": {
+      "_placeholder_note": "TODO research: USFWS-2024 doesn't specify juvenile lamprey minimum flow depth. Placeholder uses adult value (0.3 m); juvenile burrowing behavior may make depth less critical.",
+      "value": 0.3,
+      "units": "m",
+      "description": "Juvenile Pacific Lamprey minimum flow depth (placeholder; uses adult value).",
+      "source": "USFWS-2024 Table 1 (adult value, placeholder for juvenile)",
+      "confidence": "low"
+    }
+  }
+}

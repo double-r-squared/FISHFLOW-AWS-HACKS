@@ -1,0 +1,37 @@
+{
+  "species": "speckled_dace",
+  "scientific_name": "Rhinichthys osculus",
+  "life_stage": "adult",
+  "_scaffold_state": true,
+  "size_assumptions": {
+    "total_length_mm": {
+      "typical": 75,
+      "min": 50,
+      "max": 110
+    },
+    "weight_kg": {
+      "typical": 0.005,
+      "min": 0.002,
+      "max": 0.015
+    },
+    "notes": "Small-bodied PNW native minnow (Cyprinidae). Resident, bottom-oriented. Out of FishFlow's vertical-slot MVP scope; passage typically via nature-based / stream-simulation per USFWS-2024 framing."
+  },
+  "version": "0.1-DRAFT",
+  "review_status": "MULTI-SPECIES-SCAFFOLD (2026-05-15) \u2014 Speckled Dace populated from USFWS-2024 Table 1 (citing Aedo et al. 2009).",
+  "velocity_thresholds_mps": {
+    "sustained_swim_max": {
+      "value": 0.63,
+      "units": "m/s",
+      "description": "Adult Speckled Dace prolonged swim speed. USFWS-2024 Table 1 (citing Aedo et al. 2009): 0.63 m/s.",
+      "source": "USFWS-2024 Table 1 (citing Aedo et al. 2009)",
+      "confidence": "medium"
+    },
+    "burst_swim_max": {
+      "value": 1.3,
+      "units": "m/s",
+      "description": "Adult Speckled Dace burst swim speed. USFWS-2024 Table 1: 1.30 m/s.",
+      "source": "USFWS-2024 Table 1 (citing Aedo et al. 2009)",
+      "confidence": "medium"
+    }
+  }
+}

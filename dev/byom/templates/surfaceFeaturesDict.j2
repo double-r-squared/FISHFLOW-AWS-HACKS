@@ -1,0 +1,31 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      surfaceFeaturesDict;
+}
+
+// BYOM-generated edge extraction for snappy's feature-snap step.
+// Single combined STL → single eMesh.
+
+surfaces
+(
+    "baffles.stl"
+);
+
+includedAngle 150;
+
+subsetFeatures
+{
+    nonManifoldEdges no;
+    openEdges yes;
+}
+
+trimFeatures
+{
+    minLen 0;
+    minElem 0;
+}
+
+writeObj yes;

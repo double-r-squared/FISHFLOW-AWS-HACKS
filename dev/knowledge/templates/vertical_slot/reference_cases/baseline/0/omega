@@ -1,0 +1,35 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      omega;
+}
+
+// Specific dissipation rate — omega = sqrt(k) / (Cmu^0.25 * L)
+// With k=9.4e-4, Cmu=0.09, L=0.3m (slot width): omega ≈ 0.52
+dimensions      [0 0 -1 0 0 0 0];
+
+internalField   uniform 0.52;
+
+boundaryField
+{
+    inlet
+    {
+        type        fixedValue;
+        value       uniform 0.52;
+    }
+    outlet
+    {
+        type        zeroGradient;
+    }
+    walls
+    {
+        type        omegaWallFunction;
+        value       uniform 0.52;
+    }
+    frontAndBack
+    {
+        type        empty;
+    }
+}

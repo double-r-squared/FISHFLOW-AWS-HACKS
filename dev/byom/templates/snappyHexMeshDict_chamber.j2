@@ -1,0 +1,148 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      snappyHexMeshDict;
+}
+
+// BYOM v4 chamber-mode snappyHexMesh config (subtask 38).
+//
+// The user STL is a closed surface whose INTERIOR is the fluid region.
+// locationInMesh is placed at mid-3D inside the STL chamber; snappy keeps
+// cells on the same side as locationInMesh and discards everything else.
+//
+// The STL is loaded as a single surface and produces a wall-type patch
+// named `chamber_surface`.
+//
+// snap is RE-ENABLED and operates on a TEMPORARY multi-z-layer 3D mesh
+// (5 layers, z=[0, 0.125] by default — see byom.preprocess
+// Z_THICKNESS_3D_DEFAULT / NZ_3D_DEFAULT). The multi-layer scaffolding
+// gives snap room to move vertices freely without violating
+// meshQualityControls.maxInternalSkewness — the 2D-slab failure mode
+// diagnosed in subtask 37.
+//
+// Downstream (in scripts/smoke_test.sh:step_mesh):
+//   topoSet -dict system/topoSetDict_slice   → middle_layer cellSet
+//   subsetMesh middle_layer -overwrite       → keep only middle z-layer
+//   byom.collapse_to_slab                     → clamp + rescale z to [0, 0.1]
+//   topoSet -dict system/topoSetDict          → inlet/outlet face sets
+//   createPatch -overwrite                    → rename patches
+//   restamp_patch frontAndBack empty          → 2D-depth-averaged convention
+//
+// The middle z-layer is exactly z-symmetric in xy by construction —
+// verified in the 2026-05-12 probe at .tmp/probe_3d_snap/: max
+// |xy_front - xy_back| = 0 over 21774 point pairs.
+castellatedMesh true;
+snap            true;
+addLayers       false;
+
+geometry
+{
+    chamber_surface
+    {
+        type triSurfaceMesh;
+        file "baffles.stl";
+    }
+}
+
+castellatedMeshControls
+{
+    maxLocalCells       {{ max_local_cells }};
+    maxGlobalCells      {{ max_global_cells }};
+    minRefinementCells  10;
+    nCellsBetweenLevels 2;
+
+    features
+    (
+        { file "baffles.eMesh"; level 0; }
+    );
+
+    refinementSurfaces
+    {
+        chamber_surface { level (0 0); patchInfo { type wall; } }
+    }
+
+    resolveFeatureAngle 30;
+
+    // Subtask 38: refinementRegions intentionally empty. The v4 chain
+    // gets snap freedom from the multi-z-layer 3D background mesh, not
+    // from xy refinement. Subtask 37 audited Paths A/B/C/D (distance-
+    // based refinement, loose skewness, finer global grid, looser
+    // errorReduction) — all rejected; see byom/_audit_note_subtask37.md.
+    refinementRegions {}
+
+    // Interior point computed by byom.preprocess._chamber_location_in_mesh —
+    // bbox centroid of the STL, verified via point-in-polygon to lie inside
+    // the closed xy footprint. snappy keeps the cells on the same side of
+    // the closed STL surface as this point (i.e. inside the chamber).
+    locationInMesh ({{ '%.6f' | format(location_in_mesh_x) }} {{ '%.6f' | format(location_in_mesh_y) }} {{ '%.6f' | format(location_in_mesh_z) }});
+
+    allowFreeStandingZoneFaces true;
+}
+
+snapControls
+{
+    // Standard snap controls matching meshes/vertical_slot_chamfered_*
+    // reference templates. On the v4 multi-z-layer 3D mesh, these values
+    // produce a checkMesh-clean result with 0 negative cells (vs the v3
+    // 1-cell-thick slab failure mode where snap rolled back every move
+    // and walls stayed castellated, or worse — accepted moves that
+    // created 23k-negative-cell meshes after z-clamp).
+    nSmoothPatch    3;
+    tolerance       2.0;
+    nSolveIter      10;
+    nRelaxIter      3;
+    nFeatureSnapIter 10;
+
+    implicitFeatureSnap   false;
+    explicitFeatureSnap   true;
+    multiRegionFeatureSnap false;
+}
+
+addLayersControls
+{
+    relativeSizes      true;
+    layers             {}
+    expansionRatio     1.0;
+    finalLayerThickness 0.3;
+    minThickness       0.1;
+    nGrow              0;
+    featureAngle       60;
+    nRelaxIter         3;
+    nSmoothSurfaceNormals 1;
+    nSmoothNormals     3;
+    nSmoothThickness   10;
+    maxFaceThicknessRatio 0.5;
+    maxThicknessToMedialRatio 0.3;
+    minMedianAxisAngle 90;
+    nBufferCellsNoExtrude 0;
+    nLayerIter         50;
+}
+
+meshQualityControls
+{
+    maxNonOrtho            65;
+    maxBoundarySkewness    20;
+    maxInternalSkewness    4;
+    maxConcave             80;
+    minVol                 1e-13;
+    minTetQuality          1e-15;
+    minArea                -1;
+    minTwist               0.02;
+    minDeterminant         0.001;
+    minFaceWeight          0.05;
+    minVolRatio            0.01;
+    minTriangleTwist       -1;
+    nSmoothScale           4;
+    errorReduction         0.75;
+}
+
+writeFlags
+(
+    scalarLevels
+    layerSets
+    layerFields
+);
+
+mergeTolerance 1e-6;

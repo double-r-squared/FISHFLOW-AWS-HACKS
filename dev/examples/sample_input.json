@@ -1,0 +1,12 @@
+{
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.25,
+    "slope_pct": 0.0,
+    "biological_pool_count": 1
+  },
+  "design_question": "Will the recirculation zone trap juvenile Chinook salmon?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "juvenile"
+}

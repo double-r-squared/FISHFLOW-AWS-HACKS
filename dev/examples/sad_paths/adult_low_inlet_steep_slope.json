@@ -1,0 +1,13 @@
+{
+  "_comment": "SAD-PATH adult test (2026-05-08) \u2014 chamfered two-pool with very low discharge (0.15 m\u00b3/s) and increased slope (10%). Inlet velocity \u2248 0.5 m/s, well below attraction_flow_min (2.0 m/s) \u2014 designed to surface attraction-failure shape under steep-slope conditions. First test run on the post-Z1 stack: pocket detection in extractor, jet plate active, eddy rule removed, plate catalog reshuffled (streamlines+quiver / pocket+jet / tke+driver_failures). pool_count=2 declared per Z1 schema.",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.15,
+    "slope_pct": 10.0,
+    "biological_pool_count": 2
+  },
+  "design_question": "At very low discharge (0.15 m\u00b3/s) and a steep 10% slope on the chamfered two-pool ladder, what does adult chinook passage look like? Specifically \u2014 does the entrance attraction jet collapse below detectability, and what happens to resting-pocket structure when slope-driven acceleration is the only flow signature?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "adult"
+}

@@ -1,0 +1,13 @@
+{
+  "_comment": "FEASIBILITY PROBE: chamfered two-pool adult chinook at Q=0.85 m\u00b3/s, slope=5%. The architectural validation target the subtasks 08\u219217 chain has been building toward. After subtask 16 reshaped attraction_flow_min from entrance.velocity_magnitude.mean \u2265 1.2 to entrance.velocity_magnitude.p95 \u2265 2.0 (Bell-1991 sustained_swim_max anchor), the chamfered 2-pool design space became adult-feasible: linear projection from the prior sad-path run (Q=0.5, entrance.p95=1.242) puts the breakpoint at Q\u22480.806 m\u00b3/s. Subtask 17's subagent flagged that at Q=0.806 the projected p95 lands at *exactly* 2.0 \u2014 engine's strict-greater comparator keeps it unchanged-fail. Q=0.85 clears the boundary with ~6% margin; projected entrance.p95 \u2248 2.11 m/s. Within geometry envelope (Q_max = 1.5). All other adult drivers projected to pass: design_max_in_slot p99 1.27 \u2192 2.16 m/s (under 2.4); sustained_swim_max p95 1.04 \u2192 1.77 m/s (under 2.0); design_max_in_pool zone-mean 0.33 \u2192 0.561 m/s (under 0.6). First happy-path adult run candidate in the project's history. Validates: (a) the rule-shape change actually flips a real CFD case from sad to fish-friendly, (b) Slate B post-cleanup renders cleanly without the per-cell attraction penalty, (c) shadow verdict + recommendation narration are coherent under the new shape on a real run. Cost \u2248 $0.08.",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.85,
+    "slope_pct": 5.0,
+    "biological_pool_count": 2
+  },
+  "design_question": "After the subtask-16 attraction-rule reshape (entrance.velocity_magnitude.p95 \u2265 2.0 m/s), does the chamfered two-pool ladder at Q=0.85 m\u00b3/s + 5% slope produce a fish-friendly verdict for adult chinook? Specifically \u2014 does entrance p95 reach the sustained-swim-strength jet threshold while pool body resting velocities and slot velocities stay within their respective limits?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "adult"
+}

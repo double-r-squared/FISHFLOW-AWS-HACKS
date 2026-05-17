@@ -1,0 +1,50 @@
+{
+  "species": "sockeye",
+  "scientific_name": "Oncorhynchus nerka",
+  "life_stage": "adult",
+  "_scaffold_state": true,
+  "size_assumptions": {
+    "fork_length_mm": {
+      "typical": 600,
+      "min": 500,
+      "max": 700
+    },
+    "weight_kg": {
+      "typical": 3,
+      "min": 2,
+      "max": 7
+    },
+    "notes": "Adult sockeye salmon (Pacific salmon, Oncorhynchus nerka). Smaller than chinook (FL 850 mm typical); typical adult ~24-inch (600 mm) per Brett-1965 body-size scaling reference."
+  },
+  "version": "0.1-DRAFT",
+  "review_status": "MULTI-SPECIES-SCAFFOLD (2026-05-15) - sustained_swim_max sourced to Brett-1965 body-size scaling. Matica 2020 PDF reviewed (subtask multi-species follow-up, 2026-05-15): the paper is CALIFORNIA-FOCUSED and does NOT cover sockeye salmon. Sustained-swim value remains Brett-1965 sourced; burst, depth, jump still placeholder. Bell-1991 Exhibit A is the remaining acquisition path.",
+  "velocity_thresholds_mps": {
+    "sustained_swim_max": {
+      "value": 1.5,
+      "units": "m/s",
+      "description": "Adult sockeye salmon prolonged swim speed (Beamish prolonged). Anchored to Brett-1965 body-size sustained-speed scaling: 24-inch sockeye = 2.5 BL/s = 0.61 m \u00d7 2.5 = 1.5 m/s. Sockeye are weaker swimmers than chinook (2.0 m/s in FishFlow) reflecting smaller body.",
+      "_pipeline_summary": "Adult sockeye prolonged swim ceiling = 1.5 m/s (Brett-1965 body-size scaling).",
+      "source": "Brett-1965 + body-length scaling",
+      "source_note": "Subtask multi-species (2026-05-15): Brett-1965 (locally archived at `knowledge/species/general/The Swimming Energetics of Salmon...Brett, J_ R_...Anna's Archive.pdf`) provides body-size sustained-speed scaling for sockeye: 8-inch fish 4.1 BL/s, 24-inch fish 2.5 BL/s. Adult sockeye typical FL = 600 mm (24-inch) \u2192 0.61 m \u00d7 2.5 BL/s = 1.5 m/s. This is the only Pacific salmonid besides chinook with directly-citable swim performance values in locally-archived literature.",
+      "confidence": "medium"
+    },
+    "burst_swim_max": {
+      "value": 5.0,
+      "units": "m/s",
+      "_placeholder_note": "TODO research: Sockeye burst swim not directly tabulated in locally-archived literature. Placeholder 5.0 m/s estimated by body-length scaling from chinook burst (6.7 m/s for FL 850 mm); sockeye FL ~600 mm \u00d7 (6.7/0.85) = 4.7 m/s, conservative rounding to 5.0 m/s. Matica 2020 PDF acquisition blocked at scaffold time (eScholarship CloudFront 403); Bell-1991 Exhibit A has chart but PDF is image-quality OCR.",
+      "description": "Adult sockeye burst swim speed (placeholder; body-length-scaled from chinook).",
+      "source": "engineering-convention (placeholder, body-length-scaled from chinook)",
+      "confidence": "low"
+    }
+  },
+  "depth_thresholds_m": {
+    "min_swimming_depth": {
+      "_placeholder_note": "TODO research: Sockeye min flow depth not in locally-archived sources. Placeholder 0.3 m via body-length scaling from chinook 0.37 m (USFWS-2024 chinook value \u00d7 600/850 \u2248 0.26 m, rounded to 0.3 m).",
+      "value": 0.3,
+      "units": "m",
+      "description": "Adult sockeye min flow depth (placeholder).",
+      "source": "engineering-convention (placeholder)",
+      "confidence": "low"
+    }
+  }
+}

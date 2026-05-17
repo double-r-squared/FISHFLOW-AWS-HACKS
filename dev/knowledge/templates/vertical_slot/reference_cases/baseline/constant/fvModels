@@ -1,0 +1,54 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvModels;
+}
+
+// Reference fvModels for the vertical_slot template (OpenFOAM 12).
+//
+// In OF11+, fvOptions was split into fvModels (source terms) and
+// fvConstraints (bounds / fixed values). Body forces are sources, so they
+// belong here. The legacy `constant/fvOptions` path still works in OF12 but
+// triggers a deprecation warning — use `constant/fvModels` going forward.
+//
+// This dict adds an optional streamwise gravity body force from channel
+// slope. Body force per unit mass: g · sin(slope_angle) in the x direction.
+// When slope_pct = 0 (the default), body force is (0 0 0) and the dict is
+// a no-op — physics is identical to running without it.
+//
+// The Translator agent computes the body force from
+// user_parameters.slope_pct using the formula in geometry_metadata.json's
+// derived_quantities.slope_body_force_x_mps2 entry:
+//
+//   body_force_x = 9.81 * sin(atan(slope_pct / 100.0))
+//
+//   slope_pct =  0% → 0.000 m/s²  (flat — this reference case)
+//   slope_pct =  5% → 0.490 m/s²  (typical Hameed §4 vertical-slot ladder)
+//   slope_pct = 10% → 0.976 m/s²  (steep)
+//   slope_pct = 15% → 1.453 m/s²  (Larinier 2002 upper-bound)
+//
+// OF12 syntax (verified locally with foamRun -solver incompressibleFluid):
+//   - type: semiImplicitSource (NOT vectorSemiImplicitSource — that's OF7-)
+//   - sources are nested by field name: { U { explicit ... implicit ... } }
+//   - explicit term: vector for U field, given as a time-table
+//     ((t1 v1) (t2 v2) ...). For a CONSTANT body force use a single entry
+//     at t=0.
+//   - implicit term: SCALAR rate (1/s) multiplying the field value, also
+//     as a time-table. For a constant body force the implicit term is 0.
+
+slopeBodyForce
+{
+    type            semiImplicitSource;
+    selectionMode   all;
+    volumeMode      specific;
+    sources
+    {
+        U
+        {
+            explicit  table ((0 (0 0 0)));
+            implicit  table ((0 0));
+        }
+    }
+}

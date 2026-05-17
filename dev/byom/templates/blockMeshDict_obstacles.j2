@@ -1,0 +1,90 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// BYOM-generated background fluid-domain box.
+//
+// Generated from user STL: bounds were translated to origin, then padded
+// {{ pad_x_m }} m on each side in x to make room for inlet / outlet patches.
+// y matches the STL footprint directly (STL is assumed to span the channel
+// width). z is a single {{ z_extent_m }} m cell layer — the 2D depth-averaged
+// convention for vertical-slot meshes.
+//
+// frontAndBack is built as `wall` so snappyHexMesh accepts the mesh as 3D
+// (OF12 refuses to run snappy on a mesh containing `empty` patches).
+// Downstream restamps the patch type to `empty` after snap completes.
+
+scale 1;
+
+vertices
+(
+    // Front layer (z = 0)
+    ({{ '%.6f' | format(xmin) }} {{ '%.6f' | format(ymin) }} 0)
+    ({{ '%.6f' | format(xmax) }} {{ '%.6f' | format(ymin) }} 0)
+    ({{ '%.6f' | format(xmax) }} {{ '%.6f' | format(ymax) }} 0)
+    ({{ '%.6f' | format(xmin) }} {{ '%.6f' | format(ymax) }} 0)
+    // Back layer (z = {{ '%.4f' | format(z_extent_m) }})
+    ({{ '%.6f' | format(xmin) }} {{ '%.6f' | format(ymin) }} {{ '%.6f' | format(z_extent_m) }})
+    ({{ '%.6f' | format(xmax) }} {{ '%.6f' | format(ymin) }} {{ '%.6f' | format(z_extent_m) }})
+    ({{ '%.6f' | format(xmax) }} {{ '%.6f' | format(ymax) }} {{ '%.6f' | format(z_extent_m) }})
+    ({{ '%.6f' | format(xmin) }} {{ '%.6f' | format(ymax) }} {{ '%.6f' | format(z_extent_m) }})
+);
+
+blocks
+(
+    hex (0 1 2 3   4 5 6 7) ({{ nx }} {{ ny }} 1) simpleGrading (1 1 1)
+);
+
+edges ();
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces
+        (
+            (0 4 7 3)   // x = xmin
+        );
+    }
+    outlet
+    {
+        type patch;
+        faces
+        (
+            (1 2 6 5)   // x = xmax
+        );
+    }
+    walls
+    {
+        type wall;
+        faces
+        (
+            (0 1 5 4)   // y = ymin (bottom)
+            (3 7 6 2)   // y = ymax (top)
+        );
+    }
+    frontAndBack
+    {
+        {% if frontandback_empty -%}
+        // Simple-mesh path (blockMesh-only, no snappy): declare as `empty`
+        // directly so the 2D depth-averaged solver doesn't trip the
+        // cell-determinant check that fires when frontAndBack is `wall`.
+        type empty;
+        {%- else -%}
+        // Complex-mesh path (snappy chain): built as `wall` so snappy
+        // accepts the mesh as 3D. After snap, restamped to `empty` by the
+        // pipeline runner for 2D depth-averaged physics.
+        type wall;
+        {%- endif %}
+        faces
+        (
+            (0 3 2 1)   // z = 0
+            (4 5 6 7)   // z = z_extent
+        );
+    }
+);

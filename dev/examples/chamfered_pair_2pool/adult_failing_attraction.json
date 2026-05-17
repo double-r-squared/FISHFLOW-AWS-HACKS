@@ -1,0 +1,13 @@
+{
+  "_comment": "SAD-PATH adult test \u2014 chamfered two-pool baffled corridor, adult chinook, low discharge (0.5 m\u00b3/s) with 5% slope. Designed to fail the entrance attraction-flow rule (adults need V_entrance \u2265 1.2 m/s; here V_inlet = 0.2 m/s, slope-driven acceleration won't push entrance V to 1.2 at this Q). Pool body should stay comfortably under design_max_in_pool (0.6 m/s) \u2014 pool_body driver expected to PASS. This validates per-zone scoring (failure attributed to entrance, not pool_body), Slate B's new entrance-only adult penalty (entrance band yellow, pool body green), Slate C's legend-text path for aggregate-mean failures (since attraction_flow_min is a zone-aggregate rule, not a localizable spatial rule). First adult+slope paid run on the new architecture stack. Companion adult_passing.json to be authored after this run shows the failure-attribution behavior we expect.",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.5,
+    "slope_pct": 5.0,
+    "biological_pool_count": 2
+  },
+  "design_question": "Does this two-pool chamfered ladder attract adult Chinook at 0.5 m\u00b3/s with a 5% slope? Specifically \u2014 is entrance velocity sufficient (V_entrance \u2265 1.2 m/s) for adults to detect and enter the structure, while pool body remains within the resting envelope (V_pool \u2264 0.6 m/s)?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "adult"
+}

@@ -1,0 +1,71 @@
+{
+  "name": "vertical_slot_ladder",
+  "version": "0.2",
+  "description": "Single pool of a vertical-slot fish ladder, plan view (2D depth-averaged). MVP simplification: rectangular pool with inlet on left face and outlet on right face — true slot geometry (gap in cross-wall) is a future improvement and arrives via BYOM-uploaded STLs. Subtask 47 (2026-05-15) removed slot_width_m / pool_length_m / pool_width_m / pool_count from the parameter schema: those are STL-measured and recorded in geometric_descriptors.json alongside the mesh; user_parameters now carries operational knobs only.",
+  "dimensionality": "2D",
+  "solver": "incompressibleFluid",
+  "turbulence_model": "kOmegaSST",
+  "turbulence_type": "RAS",
+  "fluid": "water",
+  "parameters": {
+    "water_depth_m": {
+      "type": "float",
+      "min": 0.5,
+      "max": 2.5,
+      "default": 1.0,
+      "units": "m",
+      "description": "Approximate water depth. Currently unused — 2D depth-averaged. Reserved for future free-surface model."
+    },
+    "discharge_cms": {
+      "type": "float",
+      "min": 0.05,
+      "max": 1.5,
+      "default": 0.25,
+      "units": "m^3/s",
+      "description": "Volumetric discharge through the slot"
+    },
+    "slope_pct": {
+      "type": "float",
+      "min": 0.0,
+      "max": 15.0,
+      "default": 0.0,
+      "units": "percent",
+      "description": "Channel longitudinal slope, percent (rise/run × 100). Adds a streamwise gravity body force g·sin(arctan(slope_pct/100)) to the momentum equation via constant/fvModels (OF12 — was constant/fvOptions in OF7-). 0 = flat (default; no body force); 5 = typical Hameed §4 vertical-slot ladder; max 15 ≈ Larinier 2002 upper-bound for short fishways. The 2D depth-averaged mesh stays horizontal — slope enters as a body force, not a tilted geometry."
+    },
+    "biological_pool_count": {
+      "type": "integer",
+      "min": 1,
+      "max": 32,
+      "default": 1,
+      "units": "count",
+      "description": "Number of biology-relevant resting pools in the ladder; used as the expected resting-pocket count for verdict scoring (subtask 27 / Z2). Renamed from pool_count in subtask 47 to make explicit this is a biological grouping (1 = one fish-resting compartment per ladder section), not a geometric count. The verdict compares detected pockets against this expected count."
+    }
+  },
+  "expected_patches": ["inlet", "outlet", "walls", "frontAndBack"],
+  "patch_types": {
+    "inlet": "patch",
+    "outlet": "patch",
+    "walls": "wall",
+    "frontAndBack": "empty"
+  },
+  "required_fields": ["U", "p", "k", "omega", "nut"],
+  "physical_properties": {
+    "nu": 1.14e-06,
+    "nu_units": "m^2/s",
+    "nu_description": "Kinematic viscosity of water at 15°C"
+  },
+  "derived_quantities": {
+    "inlet_velocity_mps": {
+      "formula": "discharge_cms / (geometric_descriptors.chamber_width_m * water_depth_m)",
+      "description": "Bulk inlet velocity from discharge and inlet cross-section. Chamber width is STL-measured (subtask 47)."
+    },
+    "reynolds_number": {
+      "formula": "inlet_velocity_mps * geometric_descriptors.chamber_length_m / nu",
+      "description": "Pool-scale Reynolds number. Typically 10^5 to 10^7 — fully turbulent. Chamber length is STL-measured (subtask 47)."
+    },
+    "slope_body_force_x_mps2": {
+      "formula": "9.81 * sin(atan(slope_pct / 100.0))",
+      "description": "Streamwise gravity body force per unit mass, applied uniformly across the domain via constant/fvModels (OF12 semiImplicitSource on field U). Zero when slope_pct=0. For 5%% slope: ≈0.49 m/s² (small-angle approximation: 9.81 × 0.05). Body force vector in fvModels: (slope_body_force_x_mps2, 0, 0)."
+    }
+  }
+}

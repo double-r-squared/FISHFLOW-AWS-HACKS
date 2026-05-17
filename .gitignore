@@ -1,0 +1,21 @@
+# Secrets / env overlays
+.env
+.env.local
+.env.*
+
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Pipeline runtime scratch
+.tmp/
+
+# Nutshell — local server state and API key
+.nutshell-api-key
+.nutshell-server.pid
+.nutshell-server.log

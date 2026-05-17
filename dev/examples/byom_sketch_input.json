@@ -1,0 +1,13 @@
+{
+  "_comment": "Input matching the BYOM-preprocessed sketch-2 STL. Subtask 47 (2026-05-15) removed slot_width_m / pool_length_m / pool_width_m from user_parameters — those are measured from the STL and recorded in geometric_descriptors.json alongside the mesh. pool_count was renamed to biological_pool_count to make explicit it's the biological grouping (one resting pool here, with two baffles), not a geometric count.",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.5,
+    "slope_pct": 5.0,
+    "biological_pool_count": 1
+  },
+  "design_question": "BYOM v1 acceptance gate (subtask 34) — adult chinook passage on the user-supplied sketch-2.stl geometry.",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "adult"
+}

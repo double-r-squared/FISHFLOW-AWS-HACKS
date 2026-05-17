@@ -1,0 +1,92 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// BYOM v4 chamber-mode background mesh (subtask 38).
+//
+// Multi-z-layer 3D scaffolding. The user STL is z-extruded through
+// [0, z_thickness_3d] in this temporary 3D mesh; snappyHexMesh fits the
+// chamber walls freely in 3D where skewness checks don't fight the 2D
+// slab convention. The downstream smoke_test.sh chamber chain then runs:
+//
+//   topoSet -dict system/topoSetDict_slice   (select middle z-layer cells)
+//   subsetMesh middle_layer -overwrite       (keep only those cells)
+//   python -m byom.collapse_to_slab          (clamp + rescale z to [0, 0.1])
+//
+// producing the canonical 1-cell-thick 2D-depth-averaged final mesh.
+//
+// The middle z-layer is z-symmetric by construction — verified in the
+// 2026-05-12 viability probe at .tmp/probe_3d_snap/: max |xy_front -
+// xy_back| = 0 over 21774 point pairs. Snap moves cap vertices identically
+// in xy when the STL surface at mid-z is purely vertical, which it is for
+// any chamber-shell STL that satisfies the BYOM z-symmetric-extrusion
+// requirement.
+
+scale 1;
+
+vertices
+(
+    // Front layer (z = 0)
+    ({{ '%.6f' | format(xmin) }} {{ '%.6f' | format(ymin) }} 0)
+    ({{ '%.6f' | format(xmax) }} {{ '%.6f' | format(ymin) }} 0)
+    ({{ '%.6f' | format(xmax) }} {{ '%.6f' | format(ymax) }} 0)
+    ({{ '%.6f' | format(xmin) }} {{ '%.6f' | format(ymax) }} 0)
+    // Back layer (z = {{ '%.4f' | format(z_thickness_3d) }})
+    ({{ '%.6f' | format(xmin) }} {{ '%.6f' | format(ymin) }} {{ '%.6f' | format(z_thickness_3d) }})
+    ({{ '%.6f' | format(xmax) }} {{ '%.6f' | format(ymin) }} {{ '%.6f' | format(z_thickness_3d) }})
+    ({{ '%.6f' | format(xmax) }} {{ '%.6f' | format(ymax) }} {{ '%.6f' | format(z_thickness_3d) }})
+    ({{ '%.6f' | format(xmin) }} {{ '%.6f' | format(ymax) }} {{ '%.6f' | format(z_thickness_3d) }})
+);
+
+// nz_3d z-layers — gives snap multiple cell rows to work with so that
+// vertex moves in z don't blow past meshQualityControls.maxInternalSkewness
+// the way they do on a 1-cell-thick slab (subtask 36/37 failure mode).
+blocks
+(
+    hex (0 1 2 3   4 5 6 7) ({{ nx }} {{ ny }} {{ nz_3d }}) simpleGrading (1 1 1)
+);
+
+edges ();
+
+boundary
+(
+    // Bounding-box face patches. snap will move faces in the y-walls and
+    // x-end strips onto the STL surface, dropping them into chamber_surface.
+    inlet_box
+    {
+        type patch;
+        faces ( (0 4 7 3) );
+    }
+    outlet_box
+    {
+        type patch;
+        faces ( (1 2 6 5) );
+    }
+    box_walls
+    {
+        type wall;
+        faces
+        (
+            (0 1 5 4)   // y = ymin (bottom)
+            (3 7 6 2)   // y = ymax (top)
+        );
+    }
+    frontAndBack
+    {
+        // Type `wall` so snappyHexMesh accepts the mesh as 3D. After the
+        // middle-z-layer subset, these box faces no longer exist — the
+        // subset's z-boundary becomes the `oldInternalFaces` patch which
+        // createPatch later promotes to `frontAndBack` (restamped to
+        // `empty` for the 2D-depth-averaged solver).
+        type wall;
+        faces
+        (
+            (0 3 2 1)   // z = 0
+            (4 5 6 7)   // z = z_thickness_3d
+        );
+    }
+);

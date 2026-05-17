@@ -1,0 +1,881 @@
+{# FishFlow report — default template.
+   Variables passed by ReportBuilder:
+   - generated_at      str (UTC timestamp)
+   - translator        dict (logs/translate/<ts>_translate.json)
+   - biology           dict (logs/assess/<ts>_assess.json)
+   - plates            list[{name, caption, data_uri}]
+   - case_dir          str
+   - total_cost_usd    float | None
+#}<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>FishFlow analysis — {{ biology.input.species|capitalize }} ({{ biology.input.life_stage|capitalize }})</title>
+<style>
+/* USACE / NMFS-style technical report typography:
+   serif body, sans-serif section headers, conservative color, dense layout. */
+@page {
+  size: Letter;
+  margin: 1in 1in 0.9in 1in;
+  @bottom-center {
+    content: counter(page) " of " counter(pages);
+    font-family: 'Times New Roman', serif;
+    font-size: 9pt;
+    color: #333;
+  }
+  @top-right {
+    content: string(doc-id);
+    font-family: 'Times New Roman', serif;
+    font-size: 8.5pt;
+    color: #666;
+  }
+}
+body {
+  font-family: 'Times New Roman', 'Liberation Serif', serif;
+  font-size: 11pt;
+  line-height: 1.4;
+  color: #000;
+  text-align: justify;
+}
+.doc-id { string-set: doc-id content(); }
+.title-block {
+  text-align: center;
+  border-bottom: 1.5pt solid #000;
+  padding-bottom: 10pt;
+  margin-bottom: 14pt;
+}
+h1 {
+  font-family: 'Helvetica', 'Arial', sans-serif;
+  font-size: 18pt;
+  font-weight: 700;
+  margin: 0 0 4pt 0;
+  letter-spacing: 0.3pt;
+}
+.subtitle {
+  font-size: 12pt;
+  font-style: italic;
+  margin-bottom: 4pt;
+}
+.meta {
+  font-size: 9.5pt;
+  margin-top: 6pt;
+}
+h2 {
+  font-family: 'Helvetica', 'Arial', sans-serif;
+  font-size: 12pt;
+  font-weight: 700;
+  margin: 18pt 0 6pt 0;
+  text-transform: uppercase;
+  letter-spacing: 0.5pt;
+  border-bottom: 0.5pt solid #000;
+  padding-bottom: 2pt;
+}
+h3 {
+  font-family: 'Helvetica', 'Arial', sans-serif;
+  font-size: 10.5pt;
+  font-weight: 700;
+  margin: 10pt 0 4pt 0;
+}
+p { margin: 0 0 6pt 0; }
+
+/* Verdict — conservative: thin border, white background, color only on label */
+.verdict-box {
+  border: 1pt solid #444;
+  padding: 10pt 14pt;
+  margin: 10pt 0 14pt 0;
+}
+.verdict-fish_friendly      { border-left: 4pt solid #1f6e2c; }
+.verdict-marginal           { border-left: 4pt solid #8a5a0a; }
+.verdict-not_fish_friendly  { border-left: 4pt solid #7a1818; }
+.verdict-label {
+  font-family: 'Helvetica', 'Arial', sans-serif;
+  font-size: 12pt;
+  font-weight: 700;
+  letter-spacing: 0.5pt;
+  margin-bottom: 4pt;
+}
+.verdict-fish_friendly .verdict-label      { color: #1f6e2c; }
+.verdict-marginal .verdict-label           { color: #8a5a0a; }
+.verdict-not_fish_friendly .verdict-label  { color: #7a1818; }
+.confidence {
+  font-size: 9.5pt;
+  font-style: italic;
+  margin-bottom: 6pt;
+}
+.summary { font-size: 11pt; margin-top: 6pt; }
+
+/* Tables — classic three-line ruled style (top, header bottom, body bottom) */
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 6pt 0 10pt 0;
+  font-size: 10pt;
+  border-top: 1pt solid #000;
+  border-bottom: 1pt solid #000;
+}
+th, td {
+  text-align: left;
+  padding: 4pt 8pt;
+  vertical-align: top;
+}
+th {
+  font-family: 'Helvetica', 'Arial', sans-serif;
+  font-weight: 700;
+  border-bottom: 0.5pt solid #000;
+  font-size: 9.5pt;
+}
+tbody tr td { border-bottom: 0.25pt solid #ccc; }
+tbody tr:last-child td { border-bottom: none; }
+
+/* Threshold-table compaction (subtask 25): the threshold table can have
+   8–10 driver rows with multi-line metric labels; default font + padding
+   spilled to two pages. Compact font + tight padding fits a 10-row
+   threshold table on a single Letter page. */
+.section-thresholds table { font-size: 8.5pt; }
+.section-thresholds th { font-size: 8pt; padding: 3pt 6pt; }
+.section-thresholds td { padding: 3pt 6pt; line-height: 1.25; }
+.section-thresholds td .threshold-detail { font-size: 8pt; color: #888; }
+.status-passed   { color: #1f6e2c; font-weight: 700; }
+.status-marginal { color: #8a5a0a; font-weight: 700; }
+.status-failed   { color: #7a1818; font-weight: 700; }
+
+/* Figures — vertically stacked, two-per-page (subtask 25).
+   Earlier subtask 21 used a 2-column CSS grid; matplotlib figures squeezed
+   into 50%-width columns rendered with unreadable axis labels and contour
+   text. Stacking vertically gives each plate the full page width and a
+   half-page height, which is what engineers actually want to read. */
+.plate-page {
+  display: block;
+  page-break-after: always;
+  page-break-inside: avoid;
+  margin: 6pt 0;
+}
+.plate-page:last-of-type { page-break-after: avoid; }
+.plate {
+  margin: 0 0 14pt 0;
+  page-break-inside: avoid;
+  text-align: center;
+}
+.plate:last-child { margin-bottom: 0; }
+.plate img {
+  width: 100%;
+  max-height: 3.3in;        /* leaves headroom so the section heading + 2
+                                stacked plates fit on the same page */
+  object-fit: contain;
+  border: 0.5pt solid #888;
+}
+/* Keep section headings attached to their following content so the
+   visualizations heading doesn't end up alone on a page when the
+   first plate-page bumps to the next page. */
+h2 { page-break-after: avoid; }
+.plate-caption {
+  font-size: 9.5pt;
+  font-style: italic;
+  margin-top: 4pt;
+  text-align: center;
+}
+.plate-caption strong { font-style: normal; }
+
+/* Section page-breaks (subtask 25) — explicit control over which sections
+   start a new page. Verdict + Design under analysis flow together on page 1;
+   visualizations start a new page (so the design content can breathe); the
+   plate sequence breaks each two-plate group; Threshold analysis,
+   Recommendations, Limitations, the appendix, and References each get
+   their own page. */
+.section-visualizations,
+.section-thresholds,
+.section-recommendations,
+.section-limitations,
+.section-appendix,
+.section-references {
+  page-break-before: always;
+}
+/* Subtask 48 (2026-05-14): Limitations + Case generation reasoning land
+   contiguous now (reasoning was §8, moved to §7 right after Limitations).
+   Drop `.section-limitations` from the page-break-after group so the
+   reasoning section flows directly from Limitations on the same page.
+   The next section (Extracted CFD metrics, renumbered §8) still gets
+   its own page via the page-break-before rule above. */
+.section-recommendations {
+  page-break-after: always;
+}
+
+/* Lists — tight spacing, classic */
+ul.recommendations, ul.limitations { margin: 4pt 0 8pt 18pt; padding-left: 0; }
+ul.recommendations li, ul.limitations li { margin-bottom: 4pt; }
+
+/* References — author-year stubs link to anchored entries in this section.
+   Definition-list layout: the source ID as <dt>, full citation as <dd>.
+   Inline link from the threshold table source column targets #ref-{id}. */
+dl.references { margin: 8pt 0; padding: 0; }
+dl.references dt {
+  font-family: 'Helvetica', 'Arial', sans-serif;
+  font-weight: 700;
+  font-size: 10pt;
+  margin-top: 8pt;
+}
+dl.references dt:first-child { margin-top: 0; }
+dl.references dd {
+  margin: 2pt 0 0 18pt;
+  font-size: 10pt;
+  text-align: justify;
+}
+dl.references .ref-url {
+  font-family: 'Courier New', monospace;
+  font-size: 9pt;
+  color: #444;
+  word-break: break-all;
+}
+dl.references .ref-uncited {
+  font-family: 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 9pt;
+  color: #666;
+}
+.source-link {
+  text-decoration: none;
+  color: #1a4d80;
+  font-weight: 600;
+}
+.source-link:hover { text-decoration: underline; }
+
+/* Design parameters — definition list, dense */
+.parameters {
+  border-left: 1.5pt solid #000;
+  padding: 6pt 0 6pt 12pt;
+  margin: 6pt 0 10pt 0;
+  font-size: 10pt;
+}
+/* Parameters block uses a 2-column table for deterministic key-value
+   layout. WeasyPrint's <dl>/<dt>/<dd> with float OR grid both produced
+   reordered or column-stacked rendering on this template; <table> is
+   the boring-but-reliable fix. */
+.parameters table {
+  border: none;
+  margin: 0;
+  width: auto;
+}
+.parameters table td {
+  padding: 1pt 12pt 1pt 0;
+  border: none;
+  vertical-align: top;
+}
+.parameters table td.param-label {
+  font-weight: 700;
+  width: 12em;
+  white-space: nowrap;
+}
+
+.appendix {
+  font-size: 9.5pt;
+  text-align: justify;
+}
+.cost-line {
+  font-size: 8.5pt;
+  text-align: right;
+  margin-top: 14pt;
+  color: #555;
+  font-style: italic;
+}
+.screening-only-banner {
+  border: 0.5pt solid #8a5a0a;
+  background: #fdf8ef;
+  padding: 4pt 8pt;
+  margin: 6pt 0;
+  font-size: 9.5pt;
+}
+.screening-only-banner strong { color: #8a5a0a; }
+</style>
+</head>
+<body>
+
+<span class="doc-id">FishFlow report &middot; {{ generated_at }}</span>
+
+<div class="title-block">
+  <h1>Fish-Passage Hydraulic Screening Report</h1>
+  <div class="subtitle">
+    {{ biology.input.species|capitalize }} salmon &mdash;
+    {{ biology.input.life_stage|capitalize }} life stage
+  </div>
+  <div class="meta">
+    Discharge: {{ biology.input.user_parameters.discharge_cms }} m³/s &nbsp;·&nbsp;
+    Generated: {{ generated_at }} &nbsp;·&nbsp;
+    Tool: FishFlow MVP screening
+  </div>
+</div>
+
+<section class="section-verdict-and-design">
+
+<h2>1. Verdict</h2>
+
+<div class="verdict-box verdict-{{ biology.verdict.verdict }}">
+  <div class="verdict-label">{{ biology.verdict.verdict|replace('_', ' ')|upper }}</div>
+  <div class="confidence">Analyst confidence: {{ '%.2f'|format(biology.verdict.confidence) }}</div>
+  {% if biology.verdict.screening_only %}
+  <div class="screening-only-banner">
+    <strong>Screening-only.</strong> This analysis is suitable for early-stage design
+    feedback and alternatives ranking. A specialist review is recommended before final
+    design or permitting decisions.
+  </div>
+  {% endif %}
+  <div class="summary">{{ biology.verdict.summary | llm_md }}</div>
+</div>
+
+<h2>2. Design under analysis</h2>
+<div class="parameters">
+  <table>
+    <tr>
+      <td class="param-label">Template:</td>
+      <td>{{ biology.input.template if biology.input.template else 'vertical_slot ladder' }}</td>
+    </tr>
+    {% for key, value in biology.input.user_parameters.items() %}
+    <tr>
+      <td class="param-label">{{ key|replace('_', ' ')|capitalize }}:</td>
+      <td>{{ value }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p style="margin-top:8pt;"><strong>Design question:</strong> {{ biology.input.design_question }}</p>
+</div>
+
+</section>
+
+<section class="section-visualizations">
+
+<h2>3. Hydraulic visualizations</h2>
+{# Plates are stacked TWO PER PAGE vertically (subtask 25). Earlier
+   side-by-side grid layout squeezed wide matplotlib figures into 50%-width
+   columns and broke axis labels / contour text. The `batch(2)` filter
+   groups plates into pairs; each pair is a `.plate-page` div with
+   `page-break-after: always`. `loop.index` from the OUTER batch loop is
+   offset by the inner loop to keep figure numbers monotonic across pages. #}
+{# Subtask 33 (D5): explicit catalog-aware page groups via
+   `report/builder._group_plates_into_pages`. Page 1 = streamlines + quiver
+   (flow context); page 2 = pocket + jet + outlet_attraction (3 biology
+   colormaps stacked); page 3 = TKE + driver_failures. Falls back to
+   `batch(2)` when `plate_pages` isn't supplied (older callers / tests). #}
+{% set ns = namespace(figure_idx=0) %}
+{% for page in (plate_pages or plates|batch(2)) %}
+<div class="plate-page">
+  {% for plate in page %}
+  {% set ns.figure_idx = ns.figure_idx + 1 %}
+  <div class="plate">
+    <img src="{{ plate.data_uri }}" alt="{{ plate.name }}" />
+    <div class="plate-caption"><strong>Figure {{ ns.figure_idx }}.</strong> {{ plate.caption }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+{% if not plates %}
+<p><em>(No plates were rendered for this run — the render step may have been skipped.)</em></p>
+{% endif %}
+
+</section>
+
+<section class="section-thresholds">
+
+<h2>4. Threshold analysis</h2>
+<p>Each row below compares an extracted CFD metric against a published threshold for the
+species and life stage. The Source column shows the short author-year identifier; click
+through (or see the References section at the end of this document) for the full citation.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Check</th>
+      <th>Metric</th>
+      <th>Value</th>
+      <th>Threshold</th>
+      <th>Source</th>
+      <th>Status</th>
+      <th>Margin</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for d in biology.verdict.drivers %}
+    {% set sid = (d.threshold_source or '')|source_id %}
+    <tr>
+      <td>{{ d.check }}</td>
+      <td>{{ d.metric|replace('_', ' ') }}</td>
+      <td>{{ d.value }} {{ d.units }}</td>
+      <td>{{ d.threshold_name|replace('_', ' ') }}<br/><span style="color:#888;">{{ d.threshold_value }} {{ d.units }}</span></td>
+      <td>{% if sid %}<a class="source-link" href="#ref-{{ sid|lower }}">{{ sid }}</a>{% else %}—{% endif %}</td>
+      <td class="status-{{ d.status }}">{{ d.status|upper }}</td>
+      <td>{{ '%.1f'|format(d.margin_pct) }}%</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+</section>
+
+<section class="section-recommendations">
+
+<h2>5. Recommendations</h2>
+<ul class="recommendations">
+{% for r in biology.verdict.recommendations %}
+  <li>{{ r | llm_md }}</li>
+{% endfor %}
+</ul>
+
+</section>
+
+<section class="section-limitations">
+
+<h2>6. Limitations</h2>
+<ul class="limitations">
+{% for l in biology.verdict.limitations %}
+  <li>{{ l | llm_md }}</li>
+{% endfor %}
+</ul>
+
+</section>
+
+{# Subtask 48 (2026-05-14): Case generation reasoning moved from §8 to
+   §7, immediately following Limitations. New `section-reasoning` class
+   intentionally NOT in the page-break-before group above so it flows
+   directly from Limitations on the same page. The compute-cost line
+   that used to close this section moved to the end of the document
+   (after References). #}
+<section class="section-reasoning">
+
+<h2>7. Case generation reasoning</h2>
+<p class="appendix">{{ translator.translator.reasoning }}</p>
+
+</section>
+
+<section class="section-appendix">
+
+<h2>8. Extracted CFD metrics</h2>
+<table>
+  <thead>
+    <tr><th>Field</th><th>Min</th><th>Max</th><th>Mean</th></tr>
+  </thead>
+  <tbody>
+    {% set u = biology.metrics.velocity_magnitude %}
+    <tr>
+      <td>|U| velocity magnitude (m/s)</td>
+      <td>{{ '%.4f'|format(u.min) }}</td>
+      <td>{{ '%.4f'|format(u.max) }}</td>
+      <td>{{ '%.4f'|format(u.mean) }}</td>
+    </tr>
+    {% set k = biology.metrics.turbulent_kinetic_energy %}
+    <tr>
+      <td>k turbulent kinetic energy (m²/s²)</td>
+      <td>{{ '%.3e'|format(k.min) }}</td>
+      <td>{{ '%.3e'|format(k.max) }}</td>
+      <td>{{ '%.3e'|format(k.mean) }}</td>
+    </tr>
+  </tbody>
+</table>
+<p class="appendix">
+Time step: {{ biology.metrics.time_step }} (final converged iteration).
+Cell count: {{ biology.metrics.velocity_magnitude.n_cells }}.
+</p>
+
+{% set pockets = biology.metrics.get('pockets') if biology.metrics else None %}
+{% if pockets is not none %}
+<h3>Pocket statistics (resting-pool detection)</h3>
+{% set declared_pool_count = (biology.input.user_parameters.pool_count
+                              if biology.input is defined
+                                 and biology.input.user_parameters is defined
+                              else None) %}
+{# Subtask 51 (2026-05-14): two-tier detection. broader tier is verdict-
+   scored (V ≤ 1.0× pocket-velocity ceiling); strong tier is diagnostic
+   (V ≤ 0.5×). Valid pockets count toward the rule; too_small / too_uniform
+   are detected but excluded. #}
+{% set strong_pockets = pockets|selectattr('tier', 'equalto', 'strong')|list %}
+{% set broader_pockets = pockets|selectattr('tier', 'equalto', 'broader')|list %}
+{% set strong_valid = strong_pockets|selectattr('validity', 'equalto', 'valid')|list %}
+{% set broader_valid = broader_pockets|selectattr('validity', 'equalto', 'valid')|list %}
+{% set strong_area = strong_valid|sum(attribute='area_m2') %}
+{% set broader_area = broader_valid|sum(attribute='area_m2') %}
+<p class="appendix">
+<strong>Strong tier</strong> (preferred resting, V ≤ 0.5× pocket-velocity ceiling = 0.15 m/s; diagnostic):
+{{ strong_valid|length }} valid / {{ strong_pockets|length }} total,
+total area {{ '%.2f'|format(strong_area) }} m².<br>
+<strong>Broader tier</strong> (tolerable resting, V ≤ 1.0× pocket-velocity ceiling = 0.30 m/s;
+<em>rule criterion</em>):
+<strong>{{ broader_valid|length }}</strong> valid / {{ broader_pockets|length }} total,
+total area {{ '%.2f'|format(broader_area) }} m²
+{% if declared_pool_count is not none %}
+  vs declared <code>pool_count = {{ declared_pool_count }}</code>
+  {%- if broader_valid|length >= declared_pool_count %} (rule satisfied){% else %} (shortfall — every declared pool needs at least one usable resting region){% endif -%}.
+{% else %}.
+{% endif %}
+<br>
+Lasso filters (both tiers): wall-clearance ≥ 0.2 × fork_length AND bbox short-axis ≥ 0.5 × fork_length.
+Area-ratio discriminator: pockets with `area_ratio_strong_to_broader > 0.7` are flat slow zones
+(no velocity gradient between strong core and broader envelope) and marked
+<code>validity = "too_uniform"</code> — excluded from the verdict count.
+</p>
+{% if pockets|length > 0 %}
+<table>
+  <thead>
+    <tr><th>#</th><th>tier</th><th>centroid (x, y) m</th><th>area m²</th><th>mean V m/s</th><th>area ratio</th><th>validity</th></tr>
+  </thead>
+  <tbody>
+    {% for p in pockets %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{{ p.tier|default('strong') }}</td>
+      <td>({{ '%.2f'|format(p.centroid_xy[0]) }}, {{ '%.2f'|format(p.centroid_xy[1]) }})</td>
+      <td>{{ '%.2f'|format(p.area_m2) }}</td>
+      <td>{{ '%.3f'|format(p.mean_velocity_mps) }}</td>
+      <td>
+        {%- if p.area_ratio_strong_to_broader is not none -%}
+          {{ '%.2f'|format(p.area_ratio_strong_to_broader) }}
+        {%- else -%}
+          —
+        {%- endif -%}
+      </td>
+      <td>
+        {%- set v = p.validity|default('valid') -%}
+        {%- if v == 'valid' -%}
+          valid{% if p.tier == 'broader' %} <em>(counts toward rule)</em>{% endif %}
+        {%- elif v == 'too_uniform' -%}
+          too_uniform <em>(flat slow zone — disqualified)</em>
+        {%- elif v == 'too_small' -%}
+          too_small <em>(below bbox-width filter — disqualified)</em>
+        {%- else -%}
+          {{ v }}
+        {%- endif -%}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="appendix">
+Honesty contract: every lasso on the pocket plate has a matching numeric entry in this
+table. Solid lasso = strong-tier valid; dotted lasso = broader-tier valid; gray dotted
+lasso = too_uniform (detector found it, biology disqualified). Visual ↔ table
+alignment regression-tested in <code>tests/test_pocket_detector_consolidation.py</code>.
+</p>
+{% endif %}
+{% endif %}
+
+{# Subtask 47-followup: STL-measured slot geometry from
+   geometric_descriptors.json, loaded by the report builder when present
+   in the case_dir. Surfaces alongside the CFD stats so engineers can see
+   what the verdict's outlet_attraction width threshold (1.0 × slot_width)
+   was actually scored against. Future: roll this into a single
+   "measurements + lassos" overview slate at the end of the report
+   (docs/future/measurements_summary_slate.md). #}
+{% if geometric_descriptors and geometric_descriptors.slots %}
+<h3>Slot geometry (STL-measured)</h3>
+<p class="appendix">
+Slots detected by walking the baffle boundary polylines in the STL
+(<code>byom.slot_detection</code>). Width is the cross-channel y-distance
+between paired baffle inner-edge extrema; slope captures any streamwise
+diagonality. Source of truth for <code>outlet_attraction.width_min</code>
+and <code>compute_derived_values</code> mixing length.
+</p>
+<table>
+  <thead>
+    <tr><th>#</th><th>x (m)</th><th>width (m)</th><th>midline y (m)</th><th>slope</th></tr>
+  </thead>
+  <tbody>
+    {% for s in geometric_descriptors.slots %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{{ '%.3f'|format(s.x) }}</td>
+      <td>{{ '%.3f'|format(s.width_m) }}</td>
+      <td>{{ '%.3f'|format(s.midline_y) }}</td>
+      <td>{{ '%.3f'|format(s.slope) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="appendix">
+Chamber bbox: {{ '%.3f'|format(geometric_descriptors.chamber_length_m) }} × {{ '%.3f'|format(geometric_descriptors.chamber_width_m) }} m.
+Measurement confidence:
+<strong>{{ geometric_descriptors.measurement_confidence }}</strong>{% if geometric_descriptors.confidence_notes %}
+({{ geometric_descriptors.confidence_notes|join('; ') }}){% endif %}.
+</p>
+{% endif %}
+
+{% set outlet_patch = (biology.metrics.patches.outlet
+                        if biology.metrics and biology.metrics.get('patches')
+                        else None) %}
+{% if outlet_patch and outlet_patch.get('attraction_velocity_mps') is not none %}
+<h3>Entrance jet stream (outlet patch detection)</h3>
+<p class="appendix">
+Identified by intersecting the volumetric stream mask
+(|U| ≥ 0.5 × max |U|, connected components ≥ 8 cells) with the outlet patch.
+Width = vertical-slice extent of the intersection
+(<code>max(y) − min(y)</code> over matched cells).
+Velocity = 95th-percentile |U| over the same cells.
+</p>
+<table>
+  <thead>
+    <tr><th>Stat</th><th>Value</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Jet velocity (p95 |U|)</td>
+      <td>{{ '%.3f'|format(outlet_patch.attraction_velocity_mps) }} m/s</td>
+    </tr>
+    <tr>
+      <td>Jet width (vertical slice) <span style="color:#888;">*provisional, pending source review</span></td>
+      <td>{{ '%.3f'|format(outlet_patch.attraction_width_m) }} m</td>
+    </tr>
+    <tr>
+      <td>Components detected</td>
+      <td>{{ outlet_patch.n_attraction_bands or 0 }}</td>
+    </tr>
+  </tbody>
+</table>
+{% set comp_p95s = outlet_patch.band_p95_velocities_mps or [] %}
+{% set comp_widths = outlet_patch.band_widths_m or [] %}
+{% if comp_p95s|length > 1 %}
+<p class="appendix">Per-component breakdown (strongest first):</p>
+<table>
+  <thead>
+    <tr><th>#</th><th>p95 |U| m/s</th><th>width m</th></tr>
+  </thead>
+  <tbody>
+    {% for i in range(comp_p95s|length) %}
+    <tr>
+      <td>{{ i + 1 }}</td>
+      <td>{{ '%.3f'|format(comp_p95s[i]) }}</td>
+      <td>{{ '%.3f'|format(comp_widths[i]) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endif %}
+
+{# Subtask 44 (2026-05-14): chamber-level descriptors aggregated over
+   per-pool slices. Skipped silently when chamber_descriptors is None
+   (legacy / no-thresholds extractor path). #}
+{% set cd = (biology.metrics.chamber_descriptors
+              if biology.metrics else None) %}
+{% if cd %}
+<h3>Chamber descriptors (per-pool aggregation + symmetry)</h3>
+<p class="appendix">
+Aggregated flow-regime traits at a level above per-rule scalars. Per-pool
+slicing follows declared <code>pool_*</code> zones in <code>zones.json</code>
+when populated, falling back to uniform streamwise slicing by
+<code>user_parameters.pool_count</code>. Symmetry + periodicity scores are
+consistency checks: residual = mean
+<code>|U(x,y) - U(x, y_max - y)|</code> / chamber-mean
+<code>|U|</code> (0 = perfect mirror; threshold 0.10 for the
+<em>symmetric</em> flag). Periodicity = min cosine similarity between
+consecutive per-pool descriptor vectors (threshold 0.80 for the
+<em>periodic</em> flag; <code>None</code> for single-pool chambers).
+</p>
+<table>
+  <thead>
+    <tr><th>Stat</th><th>Value</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>y-axis mirror residual</td>
+      <td>
+        {{ '%.3f'|format(cd.symmetry.y_axis_mirror_residual) }}
+        (symmetric: {% if cd.symmetry.is_symmetric %}✓{% else %}✗{% endif %})
+      </td>
+    </tr>
+    <tr>
+      <td>Streamwise periodicity</td>
+      <td>
+        {% if cd.symmetry.streamwise_periodicity_score is not none %}
+          {{ '%.3f'|format(cd.symmetry.streamwise_periodicity_score) }}
+          (periodic: {% if cd.symmetry.streamwise_is_periodic %}✓{% else %}✗{% endif %})
+        {% else %}
+          — (single pool)
+        {% endif %}
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<p class="appendix">Per-pool descriptors:</p>
+<table>
+  <thead>
+    <tr>
+      <th>Pool</th><th>V p95 (m/s)</th><th>TKE p95 (m²/s²)</th>
+      <th>jets / pockets / eddies</th><th>jet centerline offset</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in cd.per_pool %}
+    <tr>
+      <td>{{ (p.pool_index + 1) if p.pool_index is not none else 'chamber' }}</td>
+      <td>{{ '%.3f'|format(p.velocity_p95) }}</td>
+      <td>{{ '%.4f'|format(p.tke_p95) }}</td>
+      <td>{{ p.jet_count }} / {{ p.pocket_count }} / {{ p.eddy_count }}</td>
+      <td>
+        {% if p.jet_centerline_offset_m is not none %}
+          {{ '%+.3f m'|format(p.jet_centerline_offset_m) }}
+        {% else %}
+          —
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    <tr>
+      <td>chamber</td>
+      <td>{{ '%.3f'|format(cd.chamber_aggregate.velocity_p95) }}</td>
+      <td>{{ '%.4f'|format(cd.chamber_aggregate.tke_p95) }}</td>
+      <td>{{ cd.chamber_aggregate.jet_count }} / {{ cd.chamber_aggregate.pocket_count }} / {{ cd.chamber_aggregate.eddy_count }}</td>
+      <td>—</td>
+    </tr>
+  </tbody>
+</table>
+{% set diag_strong = cd.chamber_aggregate.pocket_count_strong_valid %}
+{% set diag_uniform = cd.chamber_aggregate.pocket_count_too_uniform %}
+{% if diag_strong > 0 or diag_uniform > 0 %}
+<p class="appendix">
+Pocket diagnostics (chamber-wide): {{ diag_strong }} strong-valid (V ≤ 0.5×
+threshold), {{ diag_uniform }} disqualified by area-ratio uniformity filter.
+The verdict-scored count above ({{ cd.chamber_aggregate.pocket_count }} broader-
+valid pockets) is the rule-criterion; strong-valid + too-uniform surface as
+diagnostic context for the LLM.
+</p>
+{% endif %}
+
+{% if cd.adjacency|length > 0 %}
+<p class="appendix">Feature adjacency (pairs within
+1.5 × slot_width):</p>
+<table>
+  <thead>
+    <tr><th>Feature A</th><th>Feature B</th><th>distance (m)</th><th>interpretation</th></tr>
+  </thead>
+  <tbody>
+    {% for a in cd.adjacency %}
+    <tr>
+      <td>{{ a.feature_a_type }}</td>
+      <td>{{ a.feature_b_type }}</td>
+      <td>{{ '%.3f'|format(a.distance_m) }}</td>
+      <td>{{ a.interpretation }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{# Subtask 45 (2026-05-14): chamber-type categorical label produced by
+   the deterministic literature-anchored categorizer (Hameed-2021
+   taxonomy, vertical_slot_fishway × {centerline_jet, offset_jet} ×
+   {symmetric, asymmetric} = 4 leaves + custom_chamber catch-all).
+   Skipped silently when chamber_category is None. #}
+{% set cc = (biology.metrics.chamber_category
+              if biology.metrics else None) %}
+{% if cc %}
+<h4>Chamber category (subtask 45)</h4>
+<p class="appendix">
+Deterministic chamber-type label from ``fishflow.metrics.categorizer``.
+Criteria are literature-anchored (Hameed-2021 §3, Larinier-2002 Ch.6 §1-2,
+NMFS-2023 §5.5.3.3); see <code>fishflow/metrics/categorizer.py</code>
+per-criterion docstrings for the citations.
+</p>
+<table>
+  <thead>
+    <tr><th>Field</th><th>Value</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>category</td><td><strong>{{ cc.category }}</strong></td></tr>
+    <tr><td>subtype</td><td>{{ cc.subtype or '—' }}</td></tr>
+    <tr><td>confidence</td><td>{{ cc.confidence }}</td></tr>
+    <tr>
+      <td>matched criteria</td>
+      <td>
+        {% if cc.matched_criteria|length > 0 %}
+          {{ cc.matched_criteria|join(', ') }}
+        {% else %}
+          (none)
+        {% endif %}
+      </td>
+    </tr>
+    <tr>
+      <td>unmatched criteria</td>
+      <td>
+        {% if cc.unmatched_criteria|length > 0 %}
+          {{ cc.unmatched_criteria|join(', ') }}
+        {% else %}
+          (none)
+        {% endif %}
+      </td>
+    </tr>
+  </tbody>
+</table>
+<p class="appendix"><em>Rationale:</em> {{ cc.rationale }}</p>
+{% endif %}
+{% endif %}
+
+</section>
+
+<section class="section-references">
+
+<h2>9. References</h2>
+<p>Full bibliography of active sources registered in <code>docs/sources.md</code>.
+Citations follow the AUTHOR-YEAR convention; each entry is anchored so source-column
+links in the threshold table above jump here. Entries marked
+<em>(not directly cited in this run)</em> are part of the FishFlow source
+registry but were not referenced by any driver in this specific report.</p>
+{% set listing = references_listing or [] %}
+{% if listing %}
+<dl class="references">
+{% for ref in listing %}
+  <dt id="ref-{{ ref.id|lower }}">{{ ref.id }}{% if not ref.cited %} <span class="ref-uncited">(not directly cited in this run)</span>{% endif %}</dt>
+  <dd>
+    {% if ref.citation %}
+      {{ ref.citation }}
+      {% if ref.url %}
+      <br/><a href="{{ ref.url }}" class="ref-url">{{ ref.url }}</a>
+      {% endif %}
+    {% else %}
+      <em>{{ ref.id }}</em> - not catalogued in <code>docs/sources.md</code>;
+      this identifier appears in the threshold registry but lacks a full citation
+      entry. Future biology-specialist subtask should resolve.
+    {% endif %}
+  </dd>
+{% endfor %}
+</dl>
+{% else %}
+<p><em>(No sources catalogued in <code>docs/sources.md</code>.)</em></p>
+{% endif %}
+
+</section>
+
+{# Wall-clock summary — per-step seconds from smoke_test.sh timing logs
+   (2026-05-16 instrumentation). LLM steps additionally show the
+   LLM-bound portion so engineers can distinguish "model call" time from
+   "step total" time when estimating scale. Steps without a timing file
+   (older runs, agent-only invocations) are still listed for layout
+   consistency but show "—" instead of seconds. #}
+{% if wall_clock_steps %}
+{% set ns_total = namespace(t=0) %}
+<table class="wall-clock">
+  <thead>
+    <tr><th colspan="3">Wall-clock summary</th></tr>
+    <tr><th>Step</th><th>Wall (s)</th><th>LLM-bound (s)</th></tr>
+  </thead>
+  <tbody>
+    {% for s in wall_clock_steps %}
+    {% if s.wall_clock_seconds is not none %}{% set ns_total.t = ns_total.t + s.wall_clock_seconds %}{% endif %}
+    <tr>
+      <td>{{ s.step }}</td>
+      <td>{% if s.wall_clock_seconds is not none %}{{ s.wall_clock_seconds }}{% else %}—{% endif %}</td>
+      <td>{% if s.llm_seconds is not none %}{{ '%.1f'|format(s.llm_seconds) }}{% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+    <tr><td><strong>Total</strong></td><td><strong>{{ ns_total.t }} s</strong></td><td></td></tr>
+  </tbody>
+</table>
+{% endif %}
+
+{# Subtask 48 (2026-05-14): Compute-cost line moved out of the case-
+   generation-reasoning section (§8 in the old numbering) to the
+   document's final visible block. Sits after References so it's the
+   last thing the reader sees, matching the established "footer-like"
+   visual position. #}
+{% if total_cost_usd is not none %}
+<p class="cost-line">Compute cost: ${{ '%.4f'|format(total_cost_usd) }}</p>
+{% endif %}
+
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "_comment": "FOLLOW-UP TO chamfered 2-pool adult feasibility probe (2026-05-06T082158Z, Q=0.85, MARGINAL/NOT_FISH_FRIENDLY). Nate's hypothesis: reducing Q to 0.75 m\u00b3/s (12% reduction, V_inlet 0.34 \u2192 0.30 m/s) might flip MARGINAL \u2192 FISH_FRIENDLY. Reasoning: at the prior run, design_max_in_pool was the failing driver (pocket union_mean=0.334 vs 0.30, margin -11.44%). Linear-Q scaling at 0.882\u00d7 projects pocket union_mean \u2192 0.295 m/s (margin +1.7% \u2014 barely passing under linear projection). However linear scaling underestimates the trade-off: attraction jet p95 projects to 1.923 m/s (margin -3.85%, marginally below the 2.0 attraction threshold). Linear projection alone suggests the verdict swaps from 'fail on resting' to 'fail on attraction' rather than flipping to FISH_FRIENDLY. BUT subtask 19b's shadow-verdict explicitly flags feature_predicate rules as scaling_unreliable: the SET of valid pockets/jets at scaled Q can change non-linearly. The paid run is the right validation. The interesting question is whether the actual feature semantics at Q=0.75 favor pocket-union_mean (resting passes cleanly) more than they hurt jet p95 (attraction stays above 2.0), or vice versa. Three plausible outcomes: (a) FISH_FRIENDLY (both rules pass cleanly, validating the hypothesis); (b) MARGINAL with attraction now the binding constraint instead of resting (verdict shape flips even if outcome doesn't); (c) NOT_FISH_FRIENDLY with attraction failing meaningfully (linear projection accurate; geometry-Q tradeoff is real). Cost \u2248 $0.08. After subtask 20 (vorticity threshold review) lands.",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.75,
+    "slope_pct": 5.0,
+    "biological_pool_count": 2
+  },
+  "design_question": "Does reducing inlet velocity to V=0.30 m/s (Q from 0.85 to 0.75 m\u00b3/s) flip the chamfered two-pool ladder verdict from MARGINAL to FISH_FRIENDLY for adult chinook? Specifically \u2014 does the shift in feature-set semantics at lower Q bring `design_max_in_pool` (pocket union_mean) below 0.30 m/s while keeping `attraction_flow_min` (jet p95) above 2.0 m/s? Linear projection suggests this is a tight trade-off; the real test is whether feature-set non-linearity at lower Q favors resting more than it hurts attraction.",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "adult"
+}

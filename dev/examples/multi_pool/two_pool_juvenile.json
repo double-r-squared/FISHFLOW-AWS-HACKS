@@ -1,0 +1,13 @@
+{
+  "_comment": "MULTI-POOL TEST: same flow conditions as the single-pool baffled-mesh baseline (discharge 0.25 m\u00b3/s, juvenile chinook), but on a two-pool extension of the baffled corridor. Designed to validate that the pipeline + Phase A spatial stats handle a multi-pool domain cleanly. Expected verdict: not_fish_friendly (sustained_swim p95 likely failed in both pools' slot regions). Spatial centroid expected to land between the two pools or in whichever has the higher peak.",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.25,
+    "slope_pct": 0.0,
+    "biological_pool_count": 2
+  },
+  "design_question": "Does the two-pool ladder configuration meaningfully change the passage assessment vs the single-pool baseline?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "juvenile"
+}

@@ -1,0 +1,13 @@
+{
+  "_comment": "PASSING TEST: chamfered staggered baffle pair (snappy + STL), juvenile chinook, discharge 0.25 m\u00b3/s, slope 0%. pool_width=2.5 matches mesh y-extent (mesh_param_check passes). Expected verdict: fish_friendly (matches the corrected baffled-3x2.5 baseline at the same discharge \u2014 chamfered tips should not materially worsen the verdict, may slightly soften the shear layer).",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.25,
+    "slope_pct": 0.0,
+    "biological_pool_count": 1
+  },
+  "design_question": "Does adding 45\u00b0 chamfered tips to the staggered baffle pair materially change the passage verdict vs the square-tip equivalent?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "juvenile"
+}

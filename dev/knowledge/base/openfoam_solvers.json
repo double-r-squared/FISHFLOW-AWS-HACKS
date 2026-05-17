@@ -1,0 +1,20 @@
+{
+  "incompressibleFluid": {
+    "n_cases_observed": 44,
+    "required_files": [
+      "0/U",
+      "0/epsilon",
+      "0/k",
+      "0/nut",
+      "0/p",
+      "constant/fvModels",
+      "constant/momentumTransport",
+      "constant/physicalProperties",
+      "system/blockMeshDict",
+      "system/controlDict",
+      "system/functions",
+      "system/fvSchemes",
+      "system/fvSolution"
+    ]
+  }
+}

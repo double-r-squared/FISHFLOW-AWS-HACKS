@@ -1,0 +1,42 @@
+{
+  "species": "white_sturgeon",
+  "scientific_name": "Acipenser transmontanus",
+  "life_stage": "juvenile",
+  "_scaffold_state": true,
+  "size_assumptions": {
+    "fork_length_mm": {
+      "typical": 200,
+      "min": 93,
+      "max": 500
+    },
+    "weight_kg": {
+      "typical": 0.5,
+      "min": 0.1,
+      "max": 5.0
+    },
+    "notes": "Juvenile white sturgeon size estimate; USFWS-2024 line 1608 notes 'smaller larval and juvenile sturgeon (<93 mm) may suffer entrainment or impingement (Boysen and Hoover 2009)' \u2014 fish screening considerations differ for sturgeon vs salmonid juveniles."
+  },
+  "version": "0.1-DRAFT",
+  "review_status": "MULTI-SPECIES-SCAFFOLD (2026-05-15) \u2014 juvenile sturgeon biology / passage requirements substantially different from anadromous salmonids; most rules carry `_placeholder_note`.",
+  "velocity_thresholds_mps": {
+    "sustained_swim_max": {
+      "value": 1.23,
+      "units": "m/s",
+      "description": "Juvenile white sturgeon prolonged swim speed (Beamish prolonged). USFWS-2024 Table 1 (juvenile/adult split: 1.23/2.26): juvenile value = 1.23 m/s.",
+      "_pipeline_summary": "Juvenile white sturgeon prolonged swim ceiling = 1.23 m/s.",
+      "source": "USFWS-2024 Table 1 (citing Matica 2020)",
+      "source_note": "Subtask multi-species (2026-05-15): juvenile value from USFWS-2024 Table 1 prolonged-swim juvenile/adult split.",
+      "confidence": "medium"
+    }
+  },
+  "depth_thresholds_m": {
+    "min_swimming_depth": {
+      "_placeholder_note": "TODO research: USFWS-2024 Table 1 doesn't split min flow depth by juvenile/adult for sturgeon. Placeholder 0.6 m (USFWS-2024 line 1583 minimum for sturgeon generally) is conservative for juveniles; preferred would be higher for adults (1.0 m used in adult rule).",
+      "value": 0.6,
+      "units": "m",
+      "description": "Juvenile white sturgeon minimum flow depth (placeholder).",
+      "source": "USFWS-2024 line 1583 (citing Matica 2020; sturgeon-general minimum)",
+      "confidence": "low-medium"
+    }
+  }
+}

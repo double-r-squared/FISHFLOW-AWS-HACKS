@@ -1,0 +1,88 @@
+{
+  "species": "pacific_lamprey",
+  "scientific_name": "Entosphenus tridentatus",
+  "life_stage": "adult",
+  "_scaffold_state": true,
+  "size_assumptions": {
+    "total_length_mm": {
+      "typical": 600,
+      "min": 400,
+      "max": 800
+    },
+    "weight_kg": {
+      "typical": 0.5,
+      "min": 0.3,
+      "max": 1.0
+    },
+    "notes": "Adult Pacific Lamprey use total length (TL) not fork length (no fork \u2014 eel-like body). Mature returning lampreys typically 400-800 mm TL. Anguilliform body shape; lateral-line / hydrodynamic detection different from salmonids."
+  },
+  "version": "0.1-DRAFT",
+  "review_status": "MULTI-SPECIES-SCAFFOLD (2026-05-15) \u2014 Pacific Lamprey biology differs FUNDAMENTALLY from salmonids: burst-and-attach swim mode (alternating burst swim + oral-suction-disk attachment), no jumping, edge-following behavior, demersal-to-mid-column. Several rules carry `_proposed: true` for lamprey-specific rule kinds that don't exist in the verdict_engine today.",
+  "velocity_thresholds_mps": {
+    "sustained_swim_max": {
+      "value": 0.46,
+      "units": "m/s",
+      "description": "Adult Pacific Lamprey prolonged swim speed (Beamish prolonged). USFWS-2024 Table 1 (citing Matica 2020): adult value = 0.46 m/s. Also: USFWS-2024 Table 2 (citing LTW 2022a) breaks lamprey swim into Critical (~0.9 m/s), Free-swimming (<1.2 m/s), Preferred free-swimming (\u22640.6 m/s), Burst-and-attach (<2.5-3.0 m/s).",
+      "_pipeline_summary": "Adult Pacific Lamprey prolonged swim ceiling = 0.46 m/s (free-swimming preference per Table 2).",
+      "source": "USFWS-2024 Table 1 (citing Matica 2020)",
+      "source_note": "Subtask multi-species (2026-05-15): Table 1 value is the strictest free-swim ceiling. USFWS-2024 Table 2 (line 1280-1292) provides richer swim-mode breakdown specific to lamprey behavior (critical, free, preferred-free, burst-and-attach). Verdict-engine integration of burst-and-attach is deferred \u2014 surfaced as `_proposed` rule below.",
+      "confidence": "medium"
+    },
+    "burst_swim_max": {
+      "value": 0.86,
+      "units": "m/s",
+      "description": "Adult Pacific Lamprey burst swim speed (Beamish burst). USFWS-2024 Table 1: adult value = 0.86 m/s. This is LOWER than the burst-and-attach mode (Table 2: 2.5-3.0 m/s with attachment), which is lamprey's primary high-velocity passage strategy.",
+      "_pipeline_summary": "Adult Pacific Lamprey free-burst swim ceiling = 0.86 m/s. Burst-and-attach mode (with suction-disk attachment) can navigate higher velocities \u2014 see `_proposed` rule.",
+      "source": "USFWS-2024 Table 1 (citing Matica 2020)",
+      "confidence": "medium"
+    },
+    "critical_swim_speed_ucrit": {
+      "value": 0.9,
+      "units": "m/s",
+      "description": "Adult Pacific Lamprey critical swim speed. USFWS-2024 line 1275-1279: 'According to Moser and Mesa (2009), the mean critical swimming speed for Pacific Lamprey is 0.9 m/s (2.8 fps; Mesa et al. 2003b).'",
+      "_pipeline_summary": "Adult Pacific Lamprey U_crit = 0.9 m/s (Moser and Mesa 2009 / Mesa et al. 2003b).",
+      "source": "USFWS-2024 line 1275-1279 (citing Moser and Mesa 2009 / Mesa et al. 2003b)",
+      "source_note": "Subtask multi-species (2026-05-15): direct citation in USFWS-2024 prose; Mesa et al. 2003b is the primary measurement source. The value (0.9 m/s) is approximately 2\u00d7 the prolonged-swim value (0.46 m/s) \u2014 consistent with critical being a peak-within-prolonged subcategory per Beamish (1978).",
+      "confidence": "medium"
+    },
+    "burst_and_attach_max": {
+      "value": 3.0,
+      "units": "m/s",
+      "_proposed": true,
+      "description": "NEW rule kind for Pacific Lamprey: burst-and-attach swim mode. Alternating burst-swim segments + oral-suction-disk attachment to substrate / wall. USFWS-2024 Table 2 (citing LTW 2022a): burst-and-attach mode allows <2.5-3.0 m/s navigation, much faster than free-swimming (\u22640.6 m/s preferred). Engine integration requires new rule_kind dispatcher reading attachment-substrate availability (wetted ramp, wedge-wire, vertical wall texture).",
+      "_pipeline_summary": "Adult Pacific Lamprey burst-and-attach mode ceiling = 3.0 m/s (requires attachment substrate). _proposed: true \u2014 new rule kind, not engine-consumed.",
+      "source": "USFWS-2024 Table 2 (citing LTW 2022a)",
+      "source_note": "Subtask multi-species (2026-05-15): NEW species-unique rule kind. Pacific Lamprey use oral-suction disk for substrate attachment between burst-swim segments, enabling navigation of higher-velocity reaches than free-swimming allows. Integration requires verdict_engine `burst_and_attach` rule_kind dispatcher AND geometry-side data on attachment-substrate availability (vertical-slot fishways without wetted-ramp surfaces don't support lamprey burst-and-attach; explicit lamprey passage facilities include wedge-wire substrate per USFWS-2024 line 1138).",
+      "confidence": "medium"
+    }
+  },
+  "depth_thresholds_m": {
+    "min_swimming_depth": {
+      "value": 0.3,
+      "units": "m",
+      "description": "Adult Pacific Lamprey minimum flow depth. USFWS-2024 Table 1 (citing Matica 2020): 0.3 m.",
+      "_pipeline_summary": "Adult Pacific Lamprey min flow depth = 0.3 m.",
+      "source": "USFWS-2024 Table 1 (citing Matica 2020)",
+      "confidence": "medium"
+    },
+    "jump_height_max": {
+      "value": 0.0,
+      "units": "m",
+      "_proposed": true,
+      "description": "Adult Pacific Lamprey jump capability = 0 m (non-jumper). USFWS-2024 Table 1: 'Cited Jumping = N; Jump Height = n/a'. Lamprey use climbing / wetted-ramp attachment, NOT jumping.",
+      "source": "USFWS-2024 Table 1 (citing Matica 2020)",
+      "confidence": "high"
+    }
+  },
+  "lamprey_specific_rules": {
+    "edge_following_required": {
+      "value": true,
+      "units": "boolean",
+      "_proposed": true,
+      "description": "Adult Pacific Lamprey use edge-following migration along channel walls during high-velocity reaches. USFWS-2024 line 1685: 'lateral and bottom-attached substrates' enable lamprey passage. Verdict-engine integration would check whether the chamber provides wall-attached / edge-following corridors at lamprey-passable velocities.",
+      "_pipeline_summary": "Adult Pacific Lamprey require edge-following corridors. _proposed: true \u2014 new rule kind.",
+      "source": "USFWS-2024 line 1685 + general Pacific Lamprey passage literature",
+      "confidence": "medium"
+    }
+  }
+}

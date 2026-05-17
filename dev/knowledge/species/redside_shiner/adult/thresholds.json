@@ -1,0 +1,37 @@
+{
+  "species": "redside_shiner",
+  "scientific_name": "Richardsonius balteatus",
+  "life_stage": "adult",
+  "_scaffold_state": true,
+  "size_assumptions": {
+    "total_length_mm": {
+      "typical": 100,
+      "min": 60,
+      "max": 175
+    },
+    "weight_kg": {
+      "typical": 0.015,
+      "min": 0.005,
+      "max": 0.05
+    },
+    "notes": "Small-bodied PNW native shiner (Cyprinidae). Schooling, mid-column. Out of FishFlow's vertical-slot MVP scope."
+  },
+  "version": "0.1-DRAFT",
+  "review_status": "MULTI-SPECIES-SCAFFOLD (2026-05-15) \u2014 Redside Shiner populated from USFWS-2024 Table 1 (citing Aedo et al. 2009).",
+  "velocity_thresholds_mps": {
+    "sustained_swim_max": {
+      "value": 0.55,
+      "units": "m/s",
+      "description": "Adult Redside Shiner prolonged swim speed. USFWS-2024 Table 1 (citing Aedo et al. 2009): 0.55 m/s.",
+      "source": "USFWS-2024 Table 1 (citing Aedo et al. 2009)",
+      "confidence": "medium"
+    },
+    "burst_swim_max": {
+      "value": 1.12,
+      "units": "m/s",
+      "description": "Adult Redside Shiner burst swim speed. USFWS-2024 Table 1: 1.12 m/s.",
+      "source": "USFWS-2024 Table 1 (citing Aedo et al. 2009)",
+      "confidence": "medium"
+    }
+  }
+}

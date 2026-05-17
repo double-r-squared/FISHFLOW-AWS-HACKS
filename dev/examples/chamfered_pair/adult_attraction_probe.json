@@ -1,0 +1,13 @@
+{
+  "_comment": "PROBE: smaller chamfered pair (single-pool, 3 m \u00d7 2.5 m) at the SAME parameters as the chamfered 2-pool adult sad-path (Q=0.5, slope=5%, adult chinook). Cross-section A = 2.5 m\u00b2 is identical to the 2-pool geometry, so subtask 14's linear-scaling math predicts entrance mean V \u2248 0.26 m/s here too \u2014 i.e., still failing attraction_flow_min (1.2). The point of this run is NOT to find a happy adult path (the cross-section forecloses that at envelope-feasible Q) but to (a) cross-validate subtask 14's deterministic projection against real CFD on a different geometry and (b) measure whether the 2nd pool's chamfered pair was concentrating or diffusing the slot jet toward the entrance. If 1-pool entrance V differs materially from 2-pool's at the same Q+slope, we learn that geometry topology matters beyond cross-section; if they match closely, we learn that linear scaling is robust. Either outcome strengthens the architecture's predictive confidence.",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.5,
+    "slope_pct": 5.0,
+    "biological_pool_count": 1
+  },
+  "design_question": "Does the single-pool chamfered baffle pair behave differently at the entrance than the two-pool extension at identical discharge and slope? Specifically \u2014 is entrance mean V on this geometry meaningfully higher or lower than the 2-pool's 0.26 m/s, and does that have any implications for adult attraction at the same flow conditions?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "adult"
+}

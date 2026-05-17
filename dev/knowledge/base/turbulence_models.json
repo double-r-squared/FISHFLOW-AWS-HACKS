@@ -1,0 +1,83 @@
+{
+  "SpalartAllmaras": {
+    "extra_fields": [
+      "0/nuTilda",
+      "0/nut"
+    ],
+    "n_cases_observed": 1,
+    "type": "RAS"
+  },
+  "WALE": {
+    "extra_fields": [],
+    "n_cases_observed": 1,
+    "type": "LES"
+  },
+  "dynamicKEqn": {
+    "extra_fields": [
+      "0/k",
+      "0/nuTilda",
+      "0/nut",
+      "0/s"
+    ],
+    "n_cases_observed": 1,
+    "type": "LES"
+  },
+  "kEpsilon": {
+    "extra_fields": [
+      "0/epsilon",
+      "0/k",
+      "0/nut"
+    ],
+    "n_cases_observed": 17,
+    "type": "RAS"
+  },
+  "kEqn": {
+    "extra_fields": [
+      "0/k",
+      "0/nuTilda",
+      "0/nut"
+    ],
+    "n_cases_observed": 1,
+    "type": "LES"
+  },
+  "kOmegaSST": {
+    "extra_fields": [
+      "0/k",
+      "0/nut",
+      "0/omega"
+    ],
+    "n_cases_observed": 6,
+    "type": "RAS"
+  },
+  "kOmegaSSTLM": {
+    "extra_fields": [
+      "0/ReThetat",
+      "0/gammaInt",
+      "0/k",
+      "0/nut",
+      "0/omega"
+    ],
+    "n_cases_observed": 1,
+    "type": "RAS"
+  },
+  "kkLOmega": {
+    "extra_fields": [
+      "0/kl",
+      "0/kt",
+      "0/nut",
+      "0/omega"
+    ],
+    "n_cases_observed": 1,
+    "type": "RAS"
+  },
+  "realizableKE": {
+    "extra_fields": [
+      "0/epsilon",
+      "0/k",
+      "0/nut",
+      "0/omega"
+    ],
+    "n_cases_observed": 2,
+    "type": "RAS"
+  }
+}

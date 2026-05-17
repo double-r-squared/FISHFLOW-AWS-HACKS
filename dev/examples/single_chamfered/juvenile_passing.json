@@ -1,0 +1,13 @@
+{
+  "_comment": "PASSING TEST: single chamfered baffle (snappy + STL), juvenile chinook, discharge 0.25 m\u00b3/s. pool_width=2.5 matches mesh y-extent (mesh_param_check passes). slope_pct=0 (flat). Expected verdict: fish_friendly (single baffle is milder than the baffled-3x2.5 staggered pair, which itself was fish_friendly at 0.25 m\u00b3/s with corrected parameters).",
+  "user_parameters": {
+    "water_depth_m": 1.0,
+    "discharge_cms": 0.25,
+    "slope_pct": 0.0,
+    "biological_pool_count": 1
+  },
+  "design_question": "Does the chamfered baffle tip materially reduce flow disruption vs a square-tip baffle at the same discharge?",
+  "template": "vertical_slot",
+  "species": "chinook",
+  "life_stage": "juvenile"
+}
